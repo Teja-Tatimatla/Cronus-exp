@@ -77,6 +77,13 @@ SECTIONS {
     _ebss = .;
   } > DTCM
 
+  .ocram_dma(NOLOAD) : ALIGN(32) {
+    __ocram_dma_start = .;
+    *(.ocram_dma*)
+    . = ALIGN(4);
+    __ocram_dma_end = .;
+  } > OCRAM2
+
   _estack = ORIGIN(DTCM) + LENGTH(DTCM);
 
   _flash_image_len = LOADADDR(.data) + SIZEOF(.data) - ORIGIN(FLASH);

@@ -26,3 +26,16 @@ int cr_strcmp(const char* a, const char* b) {
 
   return (int)(unsigned char)*a - (int)(unsigned char)*b;
 }
+
+uint32_t cr_strlen(const char* s) {
+  if(s == NULL) {
+    return 0u;
+  }
+
+  const char* p = s;
+  while(*p) {
+    p++;
+  }
+
+  return (uint32_t)(p - s);
+}

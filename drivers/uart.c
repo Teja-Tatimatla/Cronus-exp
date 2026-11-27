@@ -1,10 +1,14 @@
+#include "cronus/config.h"
 #include <stdint.h>
 #include <stdarg.h>
 
 #include <imxrt1062.h>
 #include <board.h>
 #include <cm7.h>
-#include <sys/_intsup.h>
+#include <cronus/dma.h>
+#include <cronus/sem.h>
+#include <cronus/cstrings.h>
+#include <cronus/irq.h>
 
 #define RXBUF_SIZE 256u
 static volatile uint8_t rx_buff[RXBUF_SIZE];
@@ -14,6 +18,16 @@ static volatile uint32_t rx_tail = 0;
 static void uart_printf_int(int v);
 static void uart_printf_uint(unsigned int v, unsigned int base, int upper);
 static void uart_printf_double(double v, unsigned int precision);
+static __itcm void lpuart6_isr(void* arg);
+
+
+/* DMA */
+#define LPUART6_BAUD_TDMAE (1u << 23)
+#define UART_DMA_CH 6u
+DMA_SAFE(uart_tx_stage, 256u);
+static semaphore_t uart_dma_done;
+static uint8_t uart_dma_ready;
+static __itcm void uart_dma_cb(uint8_t ch, void* arg);
 
 
 void init_uart(void) {
@@ -34,7 +48,9 @@ void init_uart(void) {
    */
   LPUART6_BAUD = (15u << 24) /* OSR */ | (43u & 0x1FFF); // -> SRB
   LPUART6_CTRL = LPUART6_CTRL_TE | LPUART6_CTRL_RE | LPUART6_CTRL_RIE;
-  NVIC_ISER(LPUART6_IRQ / 32u) = (1u << (LPUART6_IRQ % 32u));
+
+  driver_irq_connect(LPUART6_IRQ, lpuart6_isr, 0);
+  driver_irq_enable(LPUART6_IRQ, 0x80);
 }
 
 
@@ -244,6 +260,7 @@ static void uart_printf_double(double v, unsigned int precision) {
 }
 
 /* Producer */
+/* *
 void LPUART6_Handler(void) {
   while(LPUART6_STAT & LPUART6_STAT_RDRF) {
     uint8_t c = (uint8_t)LPUART6_DATA;
@@ -253,4 +270,63 @@ void LPUART6_Handler(void) {
       rx_head = next;
     }
   }
+}
+*/
+
+static __itcm void lpuart6_isr(void* arg) {
+  (void)arg;
+  while(LPUART6_STAT & LPUART6_STAT_RDRF) {
+    uint8_t c = (uint8_t)LPUART6_DATA;
+    uint32_t next = (rx_head + 1u) & (RXBUF_SIZE - 1u);
+    if(next != rx_tail) {
+      rx_buff[rx_head] = c;
+      rx_head = next;
+    }
+  }
+}
+
+/* DMA */
+
+void uart_dma_init(void) {
+  sem_init(&uart_dma_done, 0, 1);
+  dma_set_callback(UART_DMA_CH, uart_dma_cb, 0);
+  uart_dma_ready = 1;
+}
+
+static __itcm void uart_dma_cb(uint8_t ch, void* arg) {
+  (void)ch;
+  (void)arg;
+  if(sem_give_from_isr(&uart_dma_done) == 1) {
+    SCB_ICSR = ICSR_PENDSVSET;
+  }
+}
+
+int uart_write_dma(const void* buf, uint32_t len) {
+  if(!uart_dma_ready || len == 0u) {
+    return -1;
+  }
+  const uint8_t* b = buf;
+
+  while(len) {
+    uint32_t n = (len > 256u) ? 256u : len;
+    cr_memcpy(uart_tx_stage, b, n);
+    __asm volatile ("dsb" ::: "memory");
+
+    struct dma_cfg tc = {
+      .saddr = (uint32_t)uart_tx_stage,
+      .daddr = (uint32_t)&LPUART6_DATA,
+      .soff = 1, .doff = 0, .nbytes = 1u, .iter = (uint16_t)n,
+      .dmamux_slot = DMAMUX_SRC_LPUART6_TX, .int_major = 1u,
+    };
+
+    dma_configure(UART_DMA_CH, &tc);
+    LPUART6_BAUD |= LPUART6_BAUD_TDMAE;
+    dma_start(UART_DMA_CH);
+    sem_take(&uart_dma_done, WAIT_FOREVER);
+    LPUART6_BAUD &= ~LPUART6_BAUD_TDMAE;
+    b += n;
+    len -= n;
+  }
+
+  return 0;
 }

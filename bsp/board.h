@@ -27,3 +27,17 @@
 #define LPUART6_CTRL_RE        (1u << 18)
 
 #define LPUART6_IRQ            25
+
+/* PADs */
+#define PAD_SRE_FAST           (1u << 0)
+#define PAD_DSE(x)             (((uint32_t)(x) & 7u) << 3)
+#define PAD_SPEED(x)           (((uint32_t)(x) & 3u)  << 6)
+#define PAD_ODE                (1u << 11)
+#define PAD_PKE                (1u << 12)
+#define PAD_PUE                (1u << 13)
+#define PAD_PUS(x)             (((uint32_t)(x) & 3u) << 14)
+#define PAD_HYS                (1u << 16)
+
+#define PAD_OUT_FAST           (PAD_DSE(6) | PAD_SPEED(2) | PAD_PKE)
+#define PAD_IN_HYS             (PAD_HYS | PAD_PKE)
+#define PAD_IN_PULLUP          (PAD_HYS | PAD_PKE | PAD_PUE | PAD_PUS(3))

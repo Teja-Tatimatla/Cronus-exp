@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.20)
 project(cronus C ASM)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+set(BOARD teensy41 CACHE STRING "board directory under app/boards")
 
 add_executable(cronus.elf
   arch/startup.c
@@ -30,9 +31,13 @@ add_executable(cronus.elf
   drivers/uart.c
   drivers/gpio_imxrt.c
   drivers/pinctrl_imxrt.c
-  drivers/sensor_fake.c
+  drivers/dma_edma.c
+  drivers/imu_icm20948.c
+  drivers/spi_lpspi.c
   app/main.c
-  app/board_pins.c
+  app/boards/${BOARD}/board_pins.c
+  app/boards/${BOARD}/board_devices.c
+  app/fusion.c
 )
 
 target_include_directories(cronus.elf PRIVATE
@@ -41,6 +46,7 @@ target_include_directories(cronus.elf PRIVATE
   bsp
   kernel
   drivers
+  app/boards/${BOARD}
 )
 
 target_compile_options(cronus.elf PRIVATE
@@ -53,6 +59,11 @@ target_compile_options(cronus.elf PRIVATE
   -ffunction-sections -fdata-sections
   $<$<COMPILE_LANGUAGE:C>:-std=c11>
 )
+
+set_source_files_properties(app/fusion.c PROPERTIES
+  COMPILE_OPTIONS "-Wdouble-promotion;-Wconversion"
+)
+target_link_libraries(cronus.elf PRIVATE m c gcc)
 
 target_link_options(cronus.elf PRIVATE
   -mcpu=cortex-m7
