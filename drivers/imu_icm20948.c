@@ -67,9 +67,7 @@ static int icm_bank(const struct device* dev, uint8_t bank) {
   cfg->buf->tx[1] = (uint8_t)(bank << 4);
 
   int rc = spi_transceive(cfg->bus, &cfg->spi, cfg->buf->tx, 2u, 0, 0u);
-  if(rc == 0) {
-    d->bank = bank;
-  }
+  d->bank = (rc == 0) ? bank : 0xFFu;
 
   return rc;
 }

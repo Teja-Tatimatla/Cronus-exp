@@ -67,7 +67,7 @@ int imu_icm_init(const struct device* dev);
 #define ICM20948_SPI(pcs_val)                   \
   {                                             \
     .sck_hz = 1000000u,                         \
-    .cs_hold_ns = 500u,                         \
+    .cs_hold_ns = 530u,                         /* Table 8: tHD.CS 500 ns min, 530 for margin */ \
     .cs_setup_ns = 8u,                          \
     .word_gap_ns = 0u,                          \
     .mode = 0u,                                 \

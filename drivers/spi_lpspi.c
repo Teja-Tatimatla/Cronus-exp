@@ -73,7 +73,7 @@ struct spi_dma_run {
 };
 
 static __itcm void lpspi_arm_rx_water(const struct spi_lpspi_config* cfg, uint32_t remaining, uint32_t ceiling);
-static uint32_t lpspi_delay_field(uint32_t ns, uint32_t clk_khz);
+static int lpspi_delay_field(uint32_t ns, uint32_t clk_khz, uint32_t* field);
 
 static __itcm void lpspi_tx_fill(const struct spi_lpspi_config* cfg, struct spi_lpspi_data* d) {
   while(d->tx_left && (LPSPI_FSR_TXCOUNT(*lpspi_reg(cfg->base, LPSPI_FSR)) < SPI_TX_PRIME_MAX)) {
@@ -162,6 +162,13 @@ static int lpspi_apply(const struct device* dev, const struct spi_peripheral_con
   uint32_t clk_khz = (LPSPI_CLK_ROOT_HZ / (1u << p)) / 1000u;
   uint32_t half_ns = (500000000u + c->sck_hz - 1u) / c->sck_hz;
   uint32_t gap_ns = (c->word_gap_ns > half_ns) ? c->word_gap_ns : half_ns;
+  uint32_t dbt, pcssck, sckpcs;
+  if(lpspi_delay_field(gap_ns, clk_khz, &dbt)
+     || lpspi_delay_field(c->cs_setup_ns, clk_khz, &pcssck)
+     || lpspi_delay_field(c->cs_hold_ns, clk_khz, &sckpcs)) {
+    return -1;
+  }
+
   *lpspi_reg(cfg->base, LPSPI_CR) = 0;
   uint32_t cfgr1 = LPSPI_CFGR1_MASTER;
 
@@ -170,9 +177,9 @@ static int lpspi_apply(const struct device* dev, const struct spi_peripheral_con
   }
   *lpspi_reg(cfg->base, LPSPI_CFGR1) = cfgr1;
   *lpspi_reg(cfg->base, LPSPI_CCR) = LPSPI_CCR_SCKDIV(div - 2u)
-                                    | LPSPI_CCR_DBT(lpspi_delay_field(gap_ns, clk_khz)) /* RM CCR[DBT]: CONT word gap, last SCK edge to next first, DBT+1 cyc */
-                                    | LPSPI_CCR_PCSSCK(lpspi_delay_field(c->cs_setup_ns, clk_khz))
-                                    | LPSPI_CCR_SCKPCS(lpspi_delay_field(c->cs_hold_ns, clk_khz));
+                                    | LPSPI_CCR_DBT(dbt) /* RM CCR[DBT]: CONT word gap, last SCK edge to next first, DBT+1 cyc */
+                                    | LPSPI_CCR_PCSSCK(pcssck)
+                                    | LPSPI_CCR_SCKPCS(sckpcs);
   uint32_t tcr = LPSPI_TCR_FRAMESZ(SPI_FRAME_BITS) | LPSPI_TCR_PRESCALE(p) | LPSPI_TCR_PCS(c->pcs);
 
   if(c->mode & 2u) {
@@ -213,16 +220,18 @@ static int lpspi_bus_unlock(const struct device* dev) {
   return mutex_unlock(&d->bus);
 }
 
-static uint32_t lpspi_delay_field(uint32_t ns, uint32_t clk_khz) {
+static int lpspi_delay_field(uint32_t ns, uint32_t clk_khz, uint32_t* field) {
+  if(ns > (SPI_DELAY_MAX_CYC * 1000000u) / clk_khz) {
+    return -1;
+  }
+
   uint32_t cycles = ((ns * clk_khz) + 999999u) / 1000000u;
   if(cycles < 1u) {
     cycles = 1u;
   }
 
-  if(cycles > SPI_DELAY_MAX_CYC) {
-    cycles = SPI_DELAY_MAX_CYC;
-  }
-  return cycles - 1u;
+  *field = cycles - 1u;
+  return 0;
 }
 
 static uint32_t lpspi_timeout_ms(uint32_t frames, uint32_t sck_hz) {
