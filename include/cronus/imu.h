@@ -40,6 +40,7 @@ struct imu_sample {
 int imu_whoami(const struct device* dev, uint8_t* out);
 int imu_read(const struct device* dev, struct imu_sample* out);
 int imu_wait_data(const struct device* dev, uint32_t timeout);
+float imu_sample_period_s(const struct device* dev);
 
 struct imu_xfer_buf {
   uint8_t tx[ICM_XFER_MAX];
@@ -58,6 +59,7 @@ struct imu_data {
   uint8_t bank;
   uint8_t mag_present;
   semaphore_t drdy;
+  float period_s;
 };
 
 int imu_icm_init(const struct device* dev);

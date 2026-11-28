@@ -72,7 +72,7 @@ struct spi_dma_run {
   uint16_t step;
 };
 
-static void lpspi_arm_rx_water(const struct spi_lpspi_config* cfg, uint32_t remaining, uint32_t ceiling);
+static __itcm void lpspi_arm_rx_water(const struct spi_lpspi_config* cfg, uint32_t remaining, uint32_t ceiling);
 static uint32_t lpspi_delay_field(uint32_t ns, uint32_t clk_khz);
 
 static __itcm void lpspi_tx_fill(const struct spi_lpspi_config* cfg, struct spi_lpspi_data* d) {
@@ -136,7 +136,8 @@ static int lpspi_apply(const struct device* dev, const struct spi_peripheral_con
   const struct spi_lpspi_config* cfg = dev->config;
   struct spi_lpspi_data* d = dev->data;
 
-  if(c->sck_hz == 0u || c->cs_hold_ns == 0u || c->mode > 3u || c->pcs > 3u) {
+  /* RM CCR[SCKDIV]: SCK period = (SCKDIV + 2) x 2^PRESCALE root cycles, so root / 2 max */
+  if(c->sck_hz == 0u || c->sck_hz > LPSPI_CLK_ROOT_HZ / 2u || c->cs_hold_ns == 0u || c->mode > 3u || c->pcs > 3u) {
     return -1;
   }
 
@@ -147,7 +148,8 @@ static int lpspi_apply(const struct device* dev, const struct spi_peripheral_con
   uint32_t p =0;
   uint32_t div = 0;
   for(p = 0; p < 8u; p++) {
-    div = LPSPI_CLK_ROOT_HZ / ((1u << p) * c->sck_hz);
+    uint32_t step = (1u << p) * c->sck_hz;
+    div = (LPSPI_CLK_ROOT_HZ + step - 1u) / step;
     if(div >= 2u && div <= 257u) {
       break;
     }
@@ -232,7 +234,7 @@ static uint32_t lpspi_timeout_ms(uint32_t frames, uint32_t sck_hz) {
   return 2u * wire_ms + SPI_XFER_TIMEOUT_PAD_MS;
 }
 
-static void lpspi_arm_rx_water(const struct spi_lpspi_config* cfg, uint32_t remaining, uint32_t ceiling) {
+static __itcm void lpspi_arm_rx_water(const struct spi_lpspi_config* cfg, uint32_t remaining, uint32_t ceiling) {
   uint32_t w = (remaining > ceiling) ? ceiling : (remaining - 1u);
   *lpspi_reg(cfg->base, LPSPI_FCR) = LPSPI_FCR_RXWATER(w) | LPSPI_FCR_TXWATER(SPI_TX_WATER);
 }

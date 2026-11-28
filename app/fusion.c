@@ -37,6 +37,9 @@
 static const float WORLD_UP[3] = { 0.0f, 0.0f, 1.0f };
 static const float WORLD_NORTH[3] = { 1.0f, 0.0f, 0.0f};
 
+/* Just for printing values to the console */
+#define EULER_GIMBAL_SIN 0.9995f
+
 static void still_reset(struct fusion* f);
 
 void fusion_init(struct fusion* f, uint8_t mode) {
@@ -679,6 +682,7 @@ void fusion_update(struct fusion* f, const struct imu_sample* s, float dt) {
   q_integrate(f->q, e, dt);
 }
 
+/* Just for printing values to the console */
 void fusion_euler(const struct fusion *f, float *roll, float *pitch, float *yaw) {
   float w = f->q[0];
   float x = f->q[1];
@@ -687,7 +691,21 @@ void fusion_euler(const struct fusion *f, float *roll, float *pitch, float *yaw)
   float sp = 2.0f * (w * y - z * x);
 
   sp = fmaxf(-1.0f, fminf(1.0f, sp));
-  *roll = atan2f(2.0f * (w * x + y *z), 1.0f - 2.0f * (x * x + y * y)) * RAD2DEG;
   *pitch = asinf(sp) * RAD2DEG;
-  *yaw = atan2f(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z)) * RAD2DEG;
+  if(sp < -EULER_GIMBAL_SIN) {
+    *roll = 0.0f;
+    *yaw = 2.0f * atan2f(x, w) * RAD2DEG;
+  } else if(sp > EULER_GIMBAL_SIN) {
+    *roll = 0.0f;
+    *yaw = -2.0f * atan2f(x, w) * RAD2DEG;
+  } else {
+    *roll = atan2f(2.0f * (w * x + y * z), 1.0f - 2.0f * (x * x + y * y)) * RAD2DEG;
+    *yaw = atan2f(2.0f * (w * z + x * y), 1.0f - 2.0f * (y * y + z * z)) * RAD2DEG;
+  }
+
+  if(*yaw > 180.0f) {
+    *yaw -= 360.0f;
+  } else if(*yaw <= -180.0f) {
+    *yaw += 360.0f;
+  }
 }

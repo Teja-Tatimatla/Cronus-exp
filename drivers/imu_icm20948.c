@@ -18,6 +18,7 @@
 #define ICM_B0_INT_EN_1         0x11u
 #define ICM_B0_ACCEL_XOUT_H     0x2Du
 #define ICM_B0_EXT_SLV_DATA     0x3Bu
+#define ICM_B1_TIMEBASE_PLL     0x28u   /* DS-000189 §9.13: TIMEBASE_CORRECTION_PLL, bank 1 */
 #define ICM_B2_GYRO_SMPLRT      0x00u
 #define ICM_B2_GYRO_CFG_1       0x01u
 #define ICM_B2_ACCEL_SMPLRT_1   0x10u
@@ -33,6 +34,7 @@
 #define ICM_CFG(dlpf, fs)   ((uint8_t)(((dlpf) << 3) | ((fs) << 1) | 1u))
 #define ICM_GYRO_CFG            ICM_CFG(2u, IMU_GYRO_FS_SEL)
 #define ICM_ACCEL_CFG           ICM_CFG(2u, IMU_ACCEL_FS_SEL)
+#define ICM_TIMEBASE_LSB        0.00079f /* DS-000189 §14.4: 0.079 % per LSB, signed; +12 reads 0.94 % fast */
 #define ICM_STARTUP_MS          100u
 #define ICM_GYRO_WAKE_MS        35u
 /* AK09916 */
@@ -195,11 +197,31 @@ int imu_read(const struct device* dev, struct imu_sample* out) {
   return 0;
 }
 
+static int icm_check_bank2(const struct device* dev) {
+  const struct imu_config* cfg = dev->config;
+  const uint8_t* g;
+  const uint8_t* a;
+  int bad = 0;
+
+  spi_bus_lock(cfg->bus, WAIT_FOREVER);
+  if(icm_read(dev, 2, ICM_B2_GYRO_SMPLRT, &g, 2u)
+     || g[0] != (uint8_t)IMU_SMPLRT_DIV || g[1] != ICM_GYRO_CFG) {
+    bad = 1;
+  } else if(icm_read(dev, 2, ICM_B2_ACCEL_SMPLRT_1, &a, 5u)
+            || a[0] != 0u || a[1] != (uint8_t)IMU_SMPLRT_DIV || a[4] != ICM_ACCEL_CFG) {
+    bad = 1;
+  }
+  spi_bus_unlock(cfg->bus);
+
+  return bad ? -1 : 0;
+}
+
 int imu_icm_init(const struct device* dev) {
   const struct imu_config* cfg = dev->config;
   struct imu_data* d = dev->data;
   d->bank = 0xFFu;
   d->mag_present = 0u;
+  d->period_s = IMU_SAMPLE_PERIOD_S;
 
   sem_init(&d->drdy, 0, 1);
   if(icm_reset(dev)) {
@@ -230,52 +252,84 @@ int imu_icm_init(const struct device* dev) {
     return -2;
   }
 
-  icm_write(dev, 2, ICM_B2_GYRO_SMPLRT, (uint8_t)IMU_SMPLRT_DIV); /* Tbl 16: 1125/(1+10) = 102.27Hz */
-  icm_write(dev, 2, ICM_B2_GYRO_CFG_1, ICM_GYRO_CFG);
-  icm_write(dev, 2, ICM_B2_ACCEL_SMPLRT_1, 0u);
-  icm_write(dev, 2, ICM_B2_ACCEL_SMPLRT_2, (uint8_t)IMU_SMPLRT_DIV);
-  icm_write(dev, 2, ICM_B2_ACCEL_CFG, ICM_ACCEL_CFG);
+  const uint8_t* tb;
+  spi_bus_lock(cfg->bus, WAIT_FOREVER);
 
-  icm_write(dev, 0, ICM_B0_USER_CTRL, 0x30u);
+  int tb_rc = icm_read(dev, 1, ICM_B1_TIMEBASE_PLL, &tb, 1u);
+  int8_t tb_code = tb_rc ? 0 : (int8_t)tb[0];
 
-  icm_write(dev, 3, ICM_B3_MST_ODR, ICM_MST_ODR_EXP);
-  icm_write(dev, 3, ICM_B3_MST_CTRL, 0x07u);
-  icm_write(dev, 3, ICM_B3_SLV0_ADDR, 0x80u | AK09916_ADDR);
-  icm_write(dev, 3, ICM_B3_SLV0_REG, AK09916_WIA1);
-  icm_write(dev, 3, ICM_B3_SLV0_CTRL, 0x82u);
+  spi_bus_unlock(cfg->bus);
+  if(tb_rc) {
+    return -3;
+  }
+  d->period_s = IMU_SAMPLE_PERIOD_S / (1.0f + ICM_TIMEBASE_LSB * (float)tb_code);
+
+  int rc = 0;
+  rc |= icm_write(dev, 2, ICM_B2_GYRO_SMPLRT, (uint8_t)IMU_SMPLRT_DIV); /* Tbl 16: 1125/(1+10) = 102.27Hz */
+  rc |= icm_write(dev, 2, ICM_B2_GYRO_CFG_1, ICM_GYRO_CFG);
+  rc |= icm_write(dev, 2, ICM_B2_ACCEL_SMPLRT_1, 0u);
+  rc |= icm_write(dev, 2, ICM_B2_ACCEL_SMPLRT_2, (uint8_t)IMU_SMPLRT_DIV);
+  rc |= icm_write(dev, 2, ICM_B2_ACCEL_CFG, ICM_ACCEL_CFG);
+  if(rc || icm_check_bank2(dev)) {
+    return -3;
+  }
+
+  int mrc = 0;
+  mrc |= icm_write(dev, 0, ICM_B0_USER_CTRL, 0x30u);
+
+  mrc |= icm_write(dev, 3, ICM_B3_MST_ODR, ICM_MST_ODR_EXP);
+  mrc |= icm_write(dev, 3, ICM_B3_MST_CTRL, 0x07u);
+  mrc |= icm_write(dev, 3, ICM_B3_SLV0_ADDR, 0x80u | AK09916_ADDR);
+  mrc |= icm_write(dev, 3, ICM_B3_SLV0_REG, AK09916_WIA1);
+  mrc |= icm_write(dev, 3, ICM_B3_SLV0_CTRL, 0x82u);
 
   task_delay(AK_SETTLE_MS);
   const uint8_t* wia;
 
   spi_bus_lock(cfg->bus, WAIT_FOREVER);
-  if(icm_read(dev, 0, ICM_B0_EXT_SLV_DATA, &wia, 2u) == 0
+  if(mrc == 0 && icm_read(dev, 0, ICM_B0_EXT_SLV_DATA, &wia, 2u) == 0
     && wia[0] == AK09916_WIA1_VAL && wia[1] == AK09916_WIA2_VAL) {
       d->mag_present = 1u;
   }
 
   spi_bus_unlock(cfg->bus);
   if(d->mag_present) {
-    icm_write(dev, 3, ICM_B3_SLV0_ADDR, AK09916_ADDR);
-    icm_write(dev, 3, ICM_B3_SLV0_REG, AK09916_CNTL2);
+    mrc |= icm_write(dev, 3, ICM_B3_SLV0_ADDR, AK09916_ADDR);
+    mrc |= icm_write(dev, 3, ICM_B3_SLV0_REG, AK09916_CNTL2);
     /* AK09916 DS: power-down before any mode change, Twait 100 us min */
-    icm_write(dev, 3, ICM_B3_SLV0_DO, AK09916_MODE_PWRDN);
-    icm_write(dev, 3, ICM_B3_SLV0_CTRL, 0x81u);
+    mrc |= icm_write(dev, 3, ICM_B3_SLV0_DO, AK09916_MODE_PWRDN);
+    mrc |= icm_write(dev, 3, ICM_B3_SLV0_CTRL, 0x81u);
 
     task_delay(AK_SETTLE_MS);
-    icm_write(dev, 3, ICM_B3_SLV0_DO, AK09916_MODE_CONT4);
+    mrc |= icm_write(dev, 3, ICM_B3_SLV0_DO, AK09916_MODE_CONT4);
 
     task_delay(AK_SETTLE_MS);
-    icm_write(dev, 3, ICM_B3_SLV0_ADDR, 0x80u | AK09916_ADDR);
-    icm_write(dev, 3, ICM_B3_SLV0_REG, AK09916_ST1);
-    icm_write(dev, 3, ICM_B3_SLV0_CTRL, 0x89u);
+    mrc |= icm_write(dev, 3, ICM_B3_SLV0_ADDR, 0x80u | AK09916_ADDR);
+    mrc |= icm_write(dev, 3, ICM_B3_SLV0_REG, AK09916_ST1);
+    mrc |= icm_write(dev, 3, ICM_B3_SLV0_CTRL, 0x89u);
+    if(mrc) {
+      d->mag_present = 0u;
+    }
   }
 
-  icm_write(dev, 0, ICM_B0_INT_PIN_CFG, 0x10u);
-  icm_write(dev, 0, ICM_B0_INT_EN_1, 0x01u);
+  rc |= icm_write(dev, 0, ICM_B0_INT_PIN_CFG, 0x10u);
+  rc |= icm_write(dev, 0, ICM_B0_INT_EN_1, 0x01u);
+  if(rc) {
+    return -3;
+  }
 
   gpio_pin_configure(cfg->int_port, cfg->int_pin, GPIO_DIR_INPOT);
   gpio_pin_set_callback(cfg->int_port, cfg->int_pin, imu_int_cb, (void*)dev);
   gpio_pin_interrupt_configure(cfg->int_port, cfg->int_pin, GPIO_INT_EDGE_RISING);
 
   return 0;
+}
+
+float imu_sample_period_s(const struct device* dev) {
+  if(!device_is_ready(dev)) {
+    return IMU_SAMPLE_PERIOD_S;
+  }
+
+  const struct imu_data* d = dev->data;
+  return d->period_s;
 }

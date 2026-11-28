@@ -1,7 +1,8 @@
 #include <stdint.h>
 #include <reent.h>
+#include <cm7.h>
 
-void* cr_memcpy(void* dest, const void* src, unsigned long n) {
+__itcm void* cr_memcpy(void* dest, const void* src, unsigned long n) {
   if(dest == NULL || src == NULL || n == 0) {
     return NULL;
   }

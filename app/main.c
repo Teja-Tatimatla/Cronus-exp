@@ -26,7 +26,7 @@
 #include <gpt.h>
 #include <cronus/timer.h>
 
-#define DEMO 6
+#define DEMO 9
 
 extern void uart_dma_init(void);
 extern int uart_write_dma(const void* buf, uint32_t len);
@@ -297,7 +297,7 @@ static void d6_task(void) {
     imu_wait_data(imu, WAIT_FOREVER);
     GPIO6_DR ^= SCOPE_PIN_16;
     imu_read(imu, &smp);
-    fusion_update(&fus, &smp, IMU_SAMPLE_PERIOD_S);
+    fusion_update(&fus, &smp, imu_sample_period_s(imu));
     if(++n % 100u == 0u) {
       float roll, pitch, yaw;
       fusion_euler(&fus, &roll, &pitch, &yaw);
@@ -453,7 +453,7 @@ static void d9_task(void) {
   while(1) {
     imu_wait_data(imu, WAIT_FOREVER);
     imu_read(imu, &smp);
-    fusion_update(&fus, &smp, IMU_SAMPLE_PERIOD_S);
+    fusion_update(&fus, &smp, imu_sample_period_s(imu));
     if(++n % 50u == 0u) {
       float roll, pitch, yaw;
       fusion_euler(&fus, &roll, &pitch, &yaw);
@@ -503,7 +503,7 @@ static void d10_task(void) {
   while(rc == -1) {
     imu_wait_data(imu, WAIT_FOREVER);
     imu_read(imu, &smp);
-    fusion_update(&fus, &smp, IMU_SAMPLE_PERIOD_S);
+    fusion_update(&fus, &smp, imu_sample_period_s(imu));
     if(fus.acal_have != shown) {
       shown = fus.acal_have;
       d10_print_faces("faces", shown);
