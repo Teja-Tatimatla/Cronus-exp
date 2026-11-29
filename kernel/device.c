@@ -2,7 +2,7 @@
 #include <reent.h>
 
 #include <cronus/device.h>
-#include <uart.h>
+#include <cronus/uart.h>
 #include <cm7.h>
 #include <cronus/cstrings.h>
 

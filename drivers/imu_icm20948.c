@@ -7,7 +7,7 @@
 #include <cronus/config.h>
 #include <cronus/tasks.h>
 #include <cm7.h>
-#include <gpio.h>
+#include <cronus/gpio.h>
 
 /* ICM-20948 datasheet DS-000189 Rev 1.3 */
 #define ICM_BANK_SEL            0x7Fu

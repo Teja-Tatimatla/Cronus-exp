@@ -6,7 +6,7 @@
 #include <cronus/mutex.h>
 #include <cronus/config.h>
 #include <cronus/tasks.h>
-#include <uart.h>
+#include <cronus/uart.h>
 
 struct sensor_fake_config {
   int32_t step;

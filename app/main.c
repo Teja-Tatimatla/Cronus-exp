@@ -10,8 +10,8 @@
 #include <cronus/tasks.h>
 #include <cronus/config.h>
 #include <cronus/cstrings.h>
-#include <gpio.h>
-#include <uart.h>
+#include <cronus/gpio.h>
+#include <cronus/uart.h>
 #include <board.h>
 #include <board_spi.h>
 #include <board_imu.h>

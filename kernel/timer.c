@@ -6,7 +6,7 @@
 #include <cronus/queue.h>
 #include <cronus/tasks.h>
 #include <systick.h>
-#include <uart.h>
+#include <cronus/uart.h>
 #include <cm7.h>
 
 typedef enum {

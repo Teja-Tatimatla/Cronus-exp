@@ -2,7 +2,7 @@
 #include <stdint.h>
 
 #include <cronus/device.h>
-#include <gpio.h>
+#include <cronus/gpio.h>
 #include <imxrt1062.h>
 #include <cronus/config.h>
 #include <cm7.h>

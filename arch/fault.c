@@ -1,6 +1,6 @@
 #include <cronus/tasks.h>
 #include <stdint.h>
-#include <uart.h>
+#include <cronus/uart.h>
 #include <cm7.h>
 
 #define CFSR              (*(volatile uint32_t *)0xE000ED28)

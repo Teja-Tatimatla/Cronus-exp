@@ -15,14 +15,20 @@ add_executable(cronus.elf
   arch/mpu.c
   arch/fpu.c
   arch/cache.c
-  kernel/tasks.c
-  kernel/critical.c
+  arch/critical.c
+  kernel/sched.c
+  kernel/task.c
+  kernel/time.c
+  kernel/wait.c
+  kernel/idle.c
+  kernel/notify.c
+  kernel/report.c
   kernel/sem.c
   kernel/mutex.c
   kernel/queue.c
-  kernel/cstrings.c
   kernel/timer.c
   kernel/device.c
+  lib/cstrings.c
   bsp/boot.c
   bsp/clock.c
   bsp/gpt.c
