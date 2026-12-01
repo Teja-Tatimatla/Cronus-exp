@@ -5,7 +5,7 @@
 #include <cronus/critical.h>
 #include <cronus/tasks.h>
 #include <cronus/config.h>
-#include <systick.h>
+#include <systimer.h>
 #include <cm7.h>
 
 extern tcb_t* curr_task;

@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <cronus/critical.h>
 #include <sys/types.h>
-#include <systick.h>
+#include <systimer.h>
 #include <cronus/config.h>
 #include <cronus/uart.h>
 #include <mpu.h>
@@ -120,6 +120,10 @@ __itcm void unlink_task_from_list(tcb_t* t) {
   }
 }
 
+__itcm int sched_has_work(void) {
+  return (ready_bits & ~1u) != 0u;
+}
+
 static __itcm tcb_t* pick_next_task() {
   if(ready_bits == 0) {
     return NULL;
@@ -217,6 +221,6 @@ void start_scheduler(void) {
   }
   curr_task->state = TASK_RUNNING;
 
-  init_sys_tick();
+  systimer_start();
   __asm volatile ("svc 0");
 }

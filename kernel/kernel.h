@@ -15,6 +15,7 @@ extern volatile uint32_t scheduler_suspended;
 
 tcb_t* resolve_task_handle(task_handle_t h);
 void idle_task();
+int sched_has_work(void);
 void remove_delayed_task(tcb_t* t);
 uint32_t get_next_wake(void);
 void wait_abort(tcb_t* t);

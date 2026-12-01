@@ -4,7 +4,7 @@
 #include <stdint.h>
 #include <cronus/critical.h>
 #include <sys/types.h>
-#include <systick.h>
+#include <systimer.h>
 #include <cronus/config.h>
 #include <kernel.h>
 
