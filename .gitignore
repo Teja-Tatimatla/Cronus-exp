@@ -65,3 +65,12 @@ compile_commands.json
 
 #cache
 .cache/
+
+# Python
+.venv/
+__pycache__/
+
+# Local bench settings and data
+bench/tools/env.sh
+bench/tools/data/
+bench/tools/demo_data/
