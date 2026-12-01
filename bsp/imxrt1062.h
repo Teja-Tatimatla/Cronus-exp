@@ -220,3 +220,102 @@ typedef struct {
 
 #define IOMUXC_LPSPI3_SDI_SELECT_INPUT (*(volatile uint32_t *)0x401F8514)
 #define LPSPI3_SDI_DAISY_AD_B1_13   1u    /* RM 1 = AD_B1_13 ALT2, 0 = AD_B0_02 ALT7 */
+
+/* Power management: clock tree, ARM PLL, DCDC, GPC, GPT2, markers */
+#define CCM_CACRR                  (*(volatile uint32_t *)0x400FC010u)  /* RM CCM_CACRR: 400F_C000 + 10h */
+#define CCM_CSCMR1                 (*(volatile uint32_t *)0x400FC01Cu)  /* RM CCM_CSCMR1: 400F_C000 + 1Ch */
+#define CCM_CDHIPR                 (*(volatile uint32_t *)0x400FC048u)  /* RM CCM_CDHIPR: 400F_C000 + 48h */
+#define CCM_CGPR                   (*(volatile uint32_t *)0x400FC064u)  /* RM CCM_CGPR: 400F_C000 + 64h */
+#define CCM_CCGR4                  (*(volatile uint32_t *)0x400FC078u)  /* RM CCM_CCGR4: 400F_C000 + 78h */
+#define CCM_CCGR6                  (*(volatile uint32_t *)0x400FC080u)  /* RM CCM_CCGR6: 400F_C000 + 80h */
+
+#define CCM_CBCDR_IPG_PODF_MASK    (3u << 8)    /* RM CBCDR[9:8] */
+#define CCM_CBCDR_IPG_PODF(x)      (((uint32_t)(x) & 3u) << 8)
+#define CCM_CBCDR_AHB_PODF_MASK    (7u << 10)   /* RM CBCDR[12:10] */
+#define CCM_CBCDR_AHB_PODF(x)      (((uint32_t)(x) & 7u) << 10)
+#define CCM_CBCDR_PERIPH_CLK2_PODF_MASK (7u << 27)  /* RM CBCDR[29:27] */
+#define CCM_CBCMR_PERIPH_CLK2_SEL_MASK  (3u << 12)  /* RM CBCMR[13:12]: 00 pll3_sw_clk, 01 osc_clk, 10 pll2_bypass_clk */
+#define CCM_CBCMR_PRE_PERIPH_MASK  (3u << 18)   /* RM CBCMR[19:18] */
+#define CCM_CBCMR_PRE_PERIPH_PLL2  (0u << 18)   /* RM CBCMR[19:18]: 00 PLL2 */
+#define CCM_CBCMR_PRE_PERIPH_PLL1  (3u << 18)   /* RM CBCMR[19:18]: 11 divided PLL1 */
+#define CCM_CDHIPR_AHB_PODF_BUSY   (1u << 1)    /* RM CDHIPR[1] */
+#define CCM_CDHIPR_PERIPH_CLK_SEL_BUSY (1u << 5) /* RM CDHIPR[5] */
+#define CCM_CSCMR1_FLEXSPI_CLK_SEL_MASK (3u << 29) /* RM CSCMR1[30:29]: 00 semc_clk_root_pre, 01 pll3_sw_clk, 10 PLL2 PFD2, 11 PLL3 PFD0 */
+#define CCM_CGPR_INT_MEM_CLK_LPM   (1u << 17)   /* RM CGPR[17] */
+#define CCM_CCGR0_GPT2             ((3u << 24) | (3u << 26))  /* RM CCGR0: CG12 gpt2_bus, CG13 gpt2_serial */
+#define CCM_CCGR6_DCDC             (3u << 6)    /* RM CCGR6: CG3 dcdc */
+
+#define CCM_CLPCR_LPM_MASK         (3u << 0)    /* RM CLPCR[1:0]: 00 RUN, 01 WAIT, 10 STOP */
+#define CCM_CLPCR_LPM_WAIT         (1u << 0)
+#define CCM_CLPCR_ARM_CLK_DIS_ON_LPM (1u << 5)  /* RM CLPCR[5] */
+#define CCM_CLPCR_STBY_COUNT_MASK  (3u << 9)    /* RM CLPCR[10:9] */
+#define CCM_CLPCR_BYPASS_LPM_HS1   (1u << 19)   /* RM CLPCR[19] */
+#define CCM_CLPCR_BYPASS_LPM_HS0   (1u << 21)   /* RM CLPCR[21] */
+#define CCM_CLPCR_MASK_SCU_IDLE    (1u << 26)   /* RM CLPCR[26] */
+#define CCM_CLPCR_MASK_L2CC_IDLE   (1u << 27)   /* RM CLPCR[27] */
+
+#define CCM_ANALOG_PLL_USB1        (*(volatile uint32_t *)0x400D8010u)  /* RM CCM_ANALOG_PLL_USB1: 400D_8000 + 10h */
+#define CCM_ANALOG_PFD_480         (*(volatile uint32_t *)0x400D80F0u)  /* RM CCM_ANALOG_PFD_480: 400D_8000 + F0h */
+#define CCM_ANALOG_PFD_528         (*(volatile uint32_t *)0x400D8100u)  /* RM CCM_ANALOG_PFD_528: 400D_8000 + 100h */
+#define PMU_REG_CORE               (*(volatile uint32_t *)0x400D8140u)  /* RM PMU_REG_CORE: 400D_8000 + 140h */
+#define PMU_MISC0                  (*(volatile uint32_t *)0x400D8150u)  /* RM PMU_MISC0: 400D_8000 + 150h */
+#define USB_ANALOG_DIGPROG         (*(volatile uint32_t *)0x400D8260u)  /* RM USB_ANALOG_DIGPROG: 400D_8000 + 260h */
+#define PLL_ARM_DIV_SELECT_MASK    0x7Fu        /* RM PLL_ARM[6:0] */
+#define PLL_ARM_POWERDOWN          (1u << 12)   /* RM PLL_ARM[12] */
+#define PLL_ARM_ENABLE             (1u << 13)   /* RM PLL_ARM[13] */
+#define PLL_ARM_BYPASS_CLK_SRC_MASK (3u << 14)  /* RM PLL_ARM[15:14]: 00 REF_CLK_24M */
+#define PLL_ARM_BYPASS             (1u << 16)   /* RM PLL_ARM[16] */
+#define PLL_ARM_LOCK               (1u << 31)   /* RM PLL_ARM[31] */
+
+#define DCDC_REG0                  (*(volatile uint32_t *)0x40080000u)  /* RM DCDC_REG0: 4008_0000 + 0h */
+#define DCDC_REG1                  (*(volatile uint32_t *)0x40080004u)
+#define DCDC_REG2                  (*(volatile uint32_t *)0x40080008u)
+#define DCDC_REG3                  (*(volatile uint32_t *)0x4008000Cu)  /* RM DCDC_REG3: 4008_0000 + Ch */
+#define DCDC_REG0_STS_DC_OK        (1u << 31)   /* RM DCDC_REG0[31] */
+#define DCDC_REG3_TRG_MASK         0x1Fu        /* RM DCDC_REG3[4:0]: 0.8 V + 25 mV x TRG */
+#define DCDC_REG3_DISABLE_STEP     (1u << 30)   /* RM DCDC_REG3[30] */
+
+#define GPC_IMR5                   (*(volatile uint32_t *)0x400F4034u)  /* RM GPC_IMR5: 400F_4000 + 34h */
+#define IOMUXC_GPR_GPR1            (*(volatile uint32_t *)0x400AC004u)  /* RM IOMUXC_GPR_GPR1 */
+#define IOMUXC_GPR_GPR1_GINT       (1u << 12)   /* RM GPR1[12] GINT, IMXRT1060CE ERR050143 */
+#define GPR_IRQ                    41u          /* RM CM7 interrupt table: GPR_IRQ; MIMXRT1062.h GPR_IRQ_IRQn */
+
+#define GPT2_BASE                  0x401F0000u  /* RM GPT2: 401F_0000 */
+#define GPT2_CR                    (*(volatile uint32_t *)(GPT2_BASE + 0x00u))
+#define GPT2_PR                    (*(volatile uint32_t *)(GPT2_BASE + 0x04u))
+#define GPT2_SR                    (*(volatile uint32_t *)(GPT2_BASE + 0x08u))
+#define GPT2_IR                    (*(volatile uint32_t *)(GPT2_BASE + 0x0Cu))
+#define GPT2_OCR1                  (*(volatile uint32_t *)(GPT2_BASE + 0x10u))
+#define GPT2_ICR1                  (*(volatile uint32_t *)(GPT2_BASE + 0x1Cu))
+#define GPT2_CNT                   (*(volatile uint32_t *)(GPT2_BASE + 0x24u))
+#define GPT2_IRQ                   101u         /* RM CM7 interrupt table: GPT2; MIMXRT1062.h GPT2_IRQn */
+#define GPT_CR_EN                  (1u << 0)    /* RM GPT_CR[0] */
+#define GPT_CR_ENMOD               (1u << 1)
+#define GPT_CR_WAITEN              (1u << 3)
+#define GPT_CR_DOZEEN              (1u << 4)
+#define GPT_CR_STOPEN              (1u << 5)
+#define GPT_CR_CLKSRC_24M          (5u << 6)    /* RM GPT_CR[8:6]: 101 crystal oscillator */
+#define GPT_CR_FRR                 (1u << 9)
+#define GPT_CR_EN_24M              (1u << 10)
+#define GPT_CR_SWR                 (1u << 15)
+#define GPT_CR_IM1_MASK            (3u << 16)   /* RM GPT_CR[17:16] */
+#define GPT_CR_IM1_RISING          (1u << 16)   /* RM GPT_CR[17:16]: 01 rising edge */
+#define GPT_PR_PRESCALER24M(x)     (((uint32_t)(x) & 0xFu) << 12)  /* RM GPT_PR[15:12]: divide by value + 1 */
+#define GPT_SR_OF1                 (1u << 0)    /* RM GPT_SR[0] */
+#define GPT_SR_IF1                 (1u << 3)    /* RM GPT_SR[3] */
+#define GPT_SR_ALL                 0x3Fu        /* RM GPT_SR[5:0] */
+#define GPT_IR_OF1IE               (1u << 0)    /* RM GPT_IR[0] */
+#define GPT_IR_IF1IE               (1u << 3)    /* RM GPT_IR[3] */
+
+#define IOMUXC_MUX_AD_B1_00        (*(volatile uint32_t *)0x401F80FCu)
+#define IOMUXC_PAD_AD_B1_00        (*(volatile uint32_t *)0x401F82ECu)
+#define IOMUXC_MUX_AD_B1_01        (*(volatile uint32_t *)0x401F8100u)
+#define IOMUXC_PAD_AD_B1_01        (*(volatile uint32_t *)0x401F82F0u)
+#define IOMUXC_MUX_AD_B1_03        (*(volatile uint32_t *)0x401F8108u)
+#define IOMUXC_PAD_AD_B1_03        (*(volatile uint32_t *)0x401F82F8u)
+#define IOMUXC_GPT2_CAPIN1_SELECT_INPUT (*(volatile uint32_t *)0x401F8764u)  /* RM IOMUXC_GPT2_IPP_IND_CAPIN1_SELECT_INPUT */
+#define GPT2_CAPIN1_DAISY_AD_B1_03 1u           /* RM: 1 = GPIO_AD_B1_03 ALT8 */
+#define AD_B1_03_ALT_GPT2_CAPTURE1 8u           /* RM IOMUXC_SW_MUX_CTL_PAD_GPIO_AD_B1_03: ALT8 */
+
+#define GPIO6_DR_SET               (*(volatile uint32_t *)0x42000084u)  /* RM GPIO_DR_SET: base + 84h */
+#define GPIO6_DR_CLEAR             (*(volatile uint32_t *)0x42000088u)  /* RM GPIO_DR_CLEAR: base + 88h */
