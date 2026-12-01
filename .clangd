@@ -1,2 +1,7 @@
 CompileFlags:
   Compiler: arm-none-eabi-gcc
+---
+If:
+  PathMatch: .*\.ino
+Diagnostics:
+  Suppress: "*"
