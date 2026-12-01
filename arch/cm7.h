@@ -49,6 +49,10 @@
 #define SCB_ICSR           (*(volatile uint32_t *)0xE000ED04)
 #define ICSR_PENDSVSET     (1u << 28)
 #define ICSR_PENDSTCLR     (1u << 25)
+#define ICSR_ISRPENDING    (1u << 22)   /* ARMv7-M ARM - ICSR.ISRPENDING */
+#define SCB_SCR            (*(volatile uint32_t *)0xE000ED10)  /* ARMv7-M ARM - SCR, SLEEPDEEP bit 2 */
+#define SCB_SCR_SLEEPDEEP  (1u << 2)
+#define NVIC_ICPR(n)       (*(volatile uint32_t *)(0xE000E280 + 4u*(n)))  /* ARMv7-M ARM - NVIC_ICPRn */
 
 /* Cache Registers */
 #define SCB_CCR             (*(volatile uint32_t *)0xE000ED14)
