@@ -84,6 +84,10 @@ SECTIONS {
     __ocram_dma_end = .;
   } > OCRAM2
 
+  .ocram_trace(NOLOAD) : ALIGN(32) {
+    *(.ocram_trace*)
+  } > OCRAM2
+
   _estack = ORIGIN(DTCM) + LENGTH(DTCM);
 
   _flash_image_len = LOADADDR(.data) + SIZEOF(.data) - ORIGIN(FLASH);

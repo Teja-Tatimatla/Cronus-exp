@@ -4,11 +4,16 @@ project(cronus C ASM)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(BOARD teensy41 CACHE STRING "board directory under app/boards")
 
+execute_process(COMMAND git -C ${CMAKE_SOURCE_DIR}
+  describe --always --dirty --tags
+  OUTPUT_VARIABLE CRONUS_GIT OUTPUT_STRIP_TRAILING_WHITESPACE
+  ERROR_QUIET
+)
+
 add_executable(cronus.elf
   arch/startup.c
   arch/vectors.c
   arch/dwt.c
-  arch/systick.c
   arch/context.S
   arch/port.c
   arch/fault.c
@@ -28,12 +33,13 @@ add_executable(cronus.elf
   kernel/queue.c
   kernel/timer.c
   kernel/device.c
+  kernel/pm.c
   lib/cstrings.c
   bsp/boot.c
   bsp/clock.c
-  bsp/gpt.c
   bsp/lpm.c
   bsp/irq.c
+  bsp/systimer.c
   drivers/uart.c
   drivers/gpio_imxrt.c
   drivers/pinctrl_imxrt.c
@@ -41,9 +47,12 @@ add_executable(cronus.elf
   drivers/imu_icm20948.c
   drivers/spi_lpspi.c
   app/main.c
+  app/fusion.c
+  app/sleepsel/sleepsel_cmd.c
+  app/sleepsel/sleepsel_tasks.c
+  app/sleepsel/sleepsel_trace.c
   app/boards/${BOARD}/board_pins.c
   app/boards/${BOARD}/board_devices.c
-  app/fusion.c
 )
 
 target_include_directories(cronus.elf PRIVATE
@@ -53,6 +62,7 @@ target_include_directories(cronus.elf PRIVATE
   kernel
   drivers
   app/boards/${BOARD}
+  app/sleepsel
 )
 
 target_compile_options(cronus.elf PRIVATE
@@ -77,10 +87,13 @@ target_link_options(cronus.elf PRIVATE
   -mfpu=fpv5-d16
   -mfloat-abi=hard
   -T${CMAKE_SOURCE_DIR}/linker/teensy41.ld
+  -Wl,-Map=${CMAKE_BINARY_DIR}/cronus.map
   -Wl,--gc-sections
   -nostartfiles
   -nostdlib
 )
+
+target_compile_definitions(cronus.elf PRIVATE CRONUS_GIT="${CRONUS_GIT}")
 
 add_custom_command(TARGET cronus.elf POST_BUILD
   COMMAND arm-none-eabi-objcopy -O ihex cronus.elf cronus.hex
