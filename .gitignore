@@ -71,6 +71,12 @@ compile_commands.json
 __pycache__/
 
 # Local bench settings and data
-bench/tools/env.sh
-bench/tools/data/
-bench/tools/demo_data/
+bench/tools/smoke/
+bench/tools/selftest_data/
+bench/tools/demo_results/
+bench/tools/submission/
+bench/tools/*.zip
+bench/tools/*.vcd
+
+bench/tools/results/*
+!bench/tools/results/setup.md
