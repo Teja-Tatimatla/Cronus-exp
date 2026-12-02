@@ -1,6 +1,5 @@
 # Deadline Aware Sleep Selection on iMX RT1062
 > Note: This README was generated with AI help.
-ENPM818L final project by Teja Tatimatla.
 
 Cronus is a real-time operating system written from scratch for the Teensy 4.1 (NXP i.MX RT1062, Arm Cortex-M7 at 600 MHz). When no job is ready, the processor can wait in one of four idle states. A deeper state draws less power but takes longer to wake up, so a job released by an external event can start late and miss its deadline. This project measures how long each state takes to wake and what it costs in energy, uses response-time analysis to decide which states each workload can afford, and compares three idle policies on the real board.
 
