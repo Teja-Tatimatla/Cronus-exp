@@ -1,0 +1,33 @@
+{
+  "kind": "wbound",
+  "state": 1,
+  "offsets_us": [
+    4000
+  ],
+  "period_ms": 5,
+  "set": "X",
+  "condition": "quiet",
+  "tag": "pilot",
+  "gap_us": 0,
+  "offsets_unit": "Seeeduino us",
+  "name": "wbound_s1_pilot",
+  "dut_cmds": [
+    "model 1 1 0 0 0 0 0",
+    "set X",
+    "policy forced 1",
+    "evto 5"
+  ],
+  "run_cmd": "trial 3000",
+  "bg_hz": 0,
+  "seeed_cmds": [
+    "gap 0",
+    "bound 4000"
+  ],
+  "started": "2026-12-02 08:57:37",
+  "finished": "2026-12-02 08:57:41",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "B,1",
+    "S,185,0,0,0,0,0,0,0,0"
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "kind": "wtimer",
+  "state": 2,
+  "n": 300,
+  "condition": "bg",
+  "advance": true,
+  "model": "results/model_adv.json",
+  "name": "wtimer_s2_adv_bg250",
+  "dut_cmds": [
+    "model 0 1 2 0 7 0 0",
+    "model 1 1 5 5 11 0 0",
+    "model 2 1 57 69 75 0 0",
+    "model 3 1 3393 2862 3008 0 0",
+    "budget 0",
+    "set N",
+    "policy forced 2"
+  ],
+  "run_cmd": "wtimer 300",
+  "bg_hz": 250.0,
+  "seeed_cmds": [],
+  "started": "2026-12-02 09:18:08",
+  "finished": "2026-12-02 09:18:13",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,0,0,0,0,0,0,0,0,0"
+  ]
+}

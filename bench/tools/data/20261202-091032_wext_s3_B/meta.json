@@ -1,0 +1,30 @@
+{
+  "kind": "wext",
+  "state": 3,
+  "n": 300,
+  "set": "B",
+  "condition": "tasks",
+  "tag": "",
+  "name": "wext_s3_B",
+  "dut_cmds": [
+    "task 0 20 14998 11",
+    "task 1 50 44993 22",
+    "task 2 100 74988 33",
+    "task 3 0 7499 44",
+    "model 3 1 0 0 0 0 0",
+    "set B",
+    "policy forced 3",
+    "evto 0"
+  ],
+  "run_cmd": "trial 8500",
+  "bg_hz": 0,
+  "seeed_cmds": [
+    "rand 300 5000 25000 12345"
+  ],
+  "started": "2026-12-02 09:10:32",
+  "finished": "2026-12-02 09:10:43",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,300,0,0,0,426,0,0,0,0"
+  ]
+}

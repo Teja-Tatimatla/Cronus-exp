@@ -1,0 +1,31 @@
+{
+  "kind": "bpilot",
+  "set": "B",
+  "policy": "energy",
+  "seconds": 10,
+  "model": "frozen/model_B.json",
+  "name": "bpilot_B_energy_1",
+  "dut_cmds": [
+    "task 0 20 14998 11",
+    "task 1 50 44993 22",
+    "task 2 100 74988 33",
+    "task 3 0 7499 44",
+    "model 0 1 2 0 7 -306 258500",
+    "model 1 1 5 5 11 -149 190486",
+    "model 2 1 57 69 75 4038 166397",
+    "model 3 1 3393 2862 3008 228967 151030",
+    "budget 75",
+    "set B",
+    "policy energy",
+    "evto 0"
+  ],
+  "run_cmd": "trial 10000",
+  "bg_hz": 0,
+  "seeed_cmds": [],
+  "started": "2026-12-02 12:22:42",
+  "finished": "2026-12-02 12:22:55",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,0,0,0,0,501,0,0,0,0"
+  ]
+}

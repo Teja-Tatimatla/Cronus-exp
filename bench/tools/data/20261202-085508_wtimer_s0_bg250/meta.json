@@ -1,0 +1,23 @@
+{
+  "kind": "wtimer",
+  "state": 0,
+  "n": 300,
+  "condition": "bg",
+  "advance": false,
+  "model": null,
+  "name": "wtimer_s0_bg250",
+  "dut_cmds": [
+    "model 0 1 0 0 0 0 0",
+    "set N",
+    "policy forced 0"
+  ],
+  "run_cmd": "wtimer 300",
+  "bg_hz": 250.0,
+  "seeed_cmds": [],
+  "started": "2026-12-02 08:55:08",
+  "finished": "2026-12-02 08:55:12",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,0,0,0,0,0,0,0,0,0"
+  ]
+}

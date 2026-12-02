@@ -1,0 +1,33 @@
+{
+  "kind": "power",
+  "state": "spin",
+  "h_us": 0,
+  "w_ms": 35000,
+  "model": null,
+  "model_cmds": [
+    "model 0 1 0 0 0 0 0",
+    "model 1 1 0 0 0 0 0",
+    "model 2 1 0 0 0 0 0",
+    "model 3 1 0 0 0 0 0"
+  ],
+  "name": "power_spin_0us_2",
+  "dut_cmds": [
+    "model 0 1 0 0 0 0 0",
+    "model 1 1 0 0 0 0 0",
+    "model 2 1 0 0 0 0 0",
+    "model 3 1 0 0 0 0 0",
+    "set N",
+    "policy forced 0"
+  ],
+  "run_cmd": "cycle spin 0 35000",
+  "bg_hz": 0,
+  "seeed_cmds": [],
+  "started": "2026-12-02 09:30:42",
+  "finished": "2026-12-02 09:31:18",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,0,0,0,0,2,0,0,0,0",
+    "S,0,0,0,0,2,0,0,0,0",
+    "S,0,0,0,0,2,0,0,0,0"
+  ]
+}

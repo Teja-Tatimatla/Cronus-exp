@@ -1,0 +1,31 @@
+{
+  "kind": "pilot",
+  "set": "A",
+  "policy": "light",
+  "seconds": 30,
+  "model": "results/model_energy.json",
+  "name": "pilot_A_light_1",
+  "dut_cmds": [
+    "task 0 20 14998 11",
+    "task 1 50 44993 22",
+    "task 2 100 74988 33",
+    "task 3 0 7499 44",
+    "model 0 1 2 0 7 -306 258500",
+    "model 1 1 5 5 11 -149 190486",
+    "model 2 1 57 69 75 4038 166397",
+    "model 3 1 3393 2862 3008 228967 151030",
+    "budget 0",
+    "set A",
+    "policy light",
+    "evto 0"
+  ],
+  "run_cmd": "trial 30000",
+  "bg_hz": 0,
+  "seeed_cmds": [],
+  "started": "2026-12-02 12:14:26",
+  "finished": "2026-12-02 12:14:59",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,0,0,0,0,1501,0,0,0,0"
+  ]
+}

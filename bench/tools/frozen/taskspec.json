@@ -1,0 +1,59 @@
+{
+ "dut_tasks": [
+  {
+   "slot": 0,
+   "period_ms": 20,
+   "iters": 14998,
+   "seed": 11
+  },
+  {
+   "slot": 1,
+   "period_ms": 50,
+   "iters": 44993,
+   "seed": 22
+  },
+  {
+   "slot": 2,
+   "period_ms": 100,
+   "iters": 74988,
+   "seed": 33
+  },
+  {
+   "slot": 3,
+   "period_ms": 0,
+   "iters": 7499,
+   "seed": 44
+  }
+ ],
+ "t_min_us": 10000,
+ "sets": {
+  "A": [
+   {
+    "slot": 0,
+    "D_us": 20000
+   },
+   {
+    "slot": 1,
+    "D_us": 50000
+   },
+   {
+    "slot": 2,
+    "D_us": 100000
+   }
+  ],
+  "B": [
+   {
+    "slot": 0,
+    "D_us": 20000
+   },
+   {
+    "slot": 1,
+    "D_us": 50000
+   },
+   {
+    "slot": 3,
+    "D_us": 227
+   }
+  ]
+ }
+}

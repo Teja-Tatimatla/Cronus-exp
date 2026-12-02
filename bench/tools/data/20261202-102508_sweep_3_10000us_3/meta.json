@@ -1,0 +1,34 @@
+{
+  "kind": "sweep",
+  "state": "3",
+  "h_us": 10000,
+  "w_ms": 35000,
+  "model": "results/model_adv.json",
+  "model_cmds": [
+    "model 0 1 2 0 7 0 0",
+    "model 1 1 5 5 11 0 0",
+    "model 2 1 57 69 75 0 0",
+    "model 3 1 3393 2862 3008 0 0"
+  ],
+  "name": "sweep_3_10000us_3",
+  "dut_cmds": [
+    "model 0 1 2 0 7 0 0",
+    "model 1 1 5 5 11 0 0",
+    "model 2 1 57 69 75 0 0",
+    "model 3 1 3393 2862 3008 0 0",
+    "budget 0",
+    "set N",
+    "policy forced 0"
+  ],
+  "run_cmd": "cycle 3 10000 35000",
+  "bg_hz": 0,
+  "seeed_cmds": [],
+  "started": "2026-12-02 10:25:08",
+  "finished": "2026-12-02 10:25:46",
+  "seeed_replies": [
+    "S,0,0,0,0,2,0,0,0,0",
+    "S,0,0,0,0,2,0,0,0,0",
+    "S,0,0,0,0,2,0,0,0,0",
+    "S,0,0,0,0,2,0,0,0,0"
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "kind": "wext",
+  "state": 1,
+  "n": 300,
+  "set": "X",
+  "condition": "warm",
+  "tag": "warm",
+  "name": "wext_s1_warm",
+  "dut_cmds": [
+    "model 1 1 0 0 0 0 0",
+    "set X",
+    "policy forced 1",
+    "evto 0"
+  ],
+  "run_cmd": "trial 1600",
+  "bg_hz": 0,
+  "seeed_cmds": [
+    "rand 300 1000 2000 12345"
+  ],
+  "started": "2026-12-02 09:01:27",
+  "finished": "2026-12-02 09:01:30",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,300,0,0,0,0,0,0,0,0"
+  ]
+}

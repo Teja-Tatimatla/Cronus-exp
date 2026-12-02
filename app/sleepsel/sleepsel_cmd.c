@@ -1,3 +1,7 @@
+/* The console of the experiment app. The host sends one command per line, we run it and answer with short
+   lines that start with a letter, followed by OK, which keeps the parsing on the PC side simple. This file
+   also holds the measurement harnesses: the sleep cycles behind the energy windows, the timer and
+   critical-section probes, and the trial runner. */
 #include <stdint.h>
 
 #include <clock.h>
@@ -14,6 +18,8 @@
 #include <sleepsel.h>
 #include <systimer.h>
 
+/* Sizes and units. CPU is GPT2 counts per microsecond, and TRIAL_LEAD is how many ticks after a trial
+   starts the first jobs are released. */
 #define LINE_MAX     160u
 #define MAX_ARGS     10u
 #define CPU          (SYSTIMER_HZ / 1000000u)
@@ -24,6 +30,7 @@
 #define REG(r)       { #r, &(r) }
 #define REG_AS(n, r) { n, &(r) }
 
+/* Every command is a name, how many arguments it accepts, and the function that runs it. */
 typedef void cmd_fn(uint32_t argc, char** argv);
 
 struct command {
@@ -33,6 +40,8 @@ struct command {
   cmd_fn*     run;
 };
 
+/* A register the info command prints, by name and address, so the setup record shows the clock and power
+   settings the board really ran with. */
 struct info_reg {
   const char*        name;
   volatile uint32_t* addr;
@@ -44,11 +53,15 @@ static cmd_fn cmd_info, cmd_cal, cmd_task, cmd_set, cmd_policy, cmd_model, cmd_b
 
 static char line[LINE_MAX];
 static semaphore_t crit_sem;
+/* The policy for the next run. Between runs the board always idles in S0, and the chosen policy only
+   applies inside a run. */
 static uint8_t run_policy = PM_POLICY_LIGHT;
 static uint8_t run_forced = PM_S0_LIGHT;
 
 static const char* const policy_names[PM_POLICY_COUNT] = { "light", "energy", "deadline", "forced" };
 
+/* Everything info reports: the silicon revision, the clock tree and clock gates, the PLLs, the DC-DC and
+   PMU settings, the GPC wake masks, a few IOMUXC GPRs, and the core and timer setup. */
 static const struct info_reg info_regs[] = {
   REG_AS("DIGPROG", USB_ANALOG_DIGPROG),
   REG(CCM_CACRR), REG(CCM_CBCDR), REG(CCM_CBCMR), REG(CCM_CSCMR1), REG(CCM_CSCDR1),
@@ -68,6 +81,8 @@ static const struct info_reg info_regs[] = {
   REG_AS("VTOR", SCB_VTOR),
 };
 
+/* The command table. The argument counts are checked before a command runs, so the handlers can trust
+   argc. */
 static const struct command commands[] = {
   { "info",   0, ANY_ARGS, cmd_info   },
   { "cal",    0, ANY_ARGS, cmd_cal    },
@@ -90,6 +105,8 @@ static const struct command commands[] = {
   { "reset",  0, ANY_ARGS, cmd_reset  },
 };
 
+/* Reads a decimal or 0x hex number and stops at the first character that does not fit. Cronus avoids the C
+   library, so this is written by hand. */
 static uint32_t parse_u32(const char* s) {
   uint32_t v = 0u;
 
@@ -117,10 +134,12 @@ static uint32_t parse_u32(const char* s) {
   return v;
 }
 
+/* The same with an optional minus sign, used for a state's A term, which can be negative. */
 static int32_t parse_i32(const char* s) {
   return (*s == '-') ? -(int32_t)parse_u32(s + 1) : (int32_t)parse_u32(s);
 }
 
+/* Argument i as a number, or 0 when it is missing. */
 static uint32_t arg_uint(uint32_t argc, char** argv, uint32_t i) {
   return (i < argc) ? parse_u32(argv[i]) : 0u;
 }
@@ -129,6 +148,7 @@ static int32_t arg_int(uint32_t argc, char** argv, uint32_t i) {
   return (i < argc) ? parse_i32(argv[i]) : 0;
 }
 
+/* Prints a 32-bit value as eight hex digits. */
 static void put_hex(uint32_t v) {
   uart_puts("0x");
   for(int k = 28; k >= 0; k -= 4) {
@@ -136,6 +156,7 @@ static void put_hex(uint32_t v) {
   }
 }
 
+/* One I line: a register's name and value. */
 static void reg(const char* name, uint32_t v) {
   uart_puts("I,");
   uart_puts(name);
@@ -144,6 +165,9 @@ static void reg(const char* name, uint32_t v) {
   uart_puts("\r\n");
 }
 
+/* info: the build (git describe, compiler and build time), the timer rate, the registers above, and
+   whether the low-power driver allows each sleep state on this boot. run.py saves this with every setup
+   run. */
 static void cmd_info(CMD_ARGS) {
   uart_printf("I,git,%s\r\nI,cc,%s\r\nI,built,%s %s\r\nI,systimer_hz,%u\r\n",
               CRONUS_GIT, __VERSION__, __DATE__, __TIME__, (unsigned)SYSTIMER_HZ);
@@ -157,6 +181,8 @@ static void cmd_info(CMD_ARGS) {
   }
 }
 
+/* cal: times 100000 iterations of the busy loop in CPU cycles. The host uses this K line to work out how
+   many iterations a task needs for a given execution time. */
 static void cmd_cal(CMD_ARGS) {
   const uint32_t n = 100000u;
 
@@ -169,6 +195,8 @@ static void cmd_cal(CMD_ARGS) {
   uart_printf("K,%u,%u,%u\r\n", (unsigned)n, (unsigned)(c1 - c0), (unsigned)r);
 }
 
+/* task: sets up a periodic task, or the event task for an index of 3 or more. It also runs the loop once
+   with interrupts off and reports its cycles in the T line, so we can check the calibration. */
 static void cmd_task(CMD_ARGS) {
   uint32_t i = arg_uint(argc, argv, 1);
   uint32_t period = arg_uint(argc, argv, 2);
@@ -191,6 +219,8 @@ static void cmd_task(CMD_ARGS) {
               (unsigned)p->expect, (unsigned)(c1 - c0));
 }
 
+/* model: loads one state's model from the host. Times arrive in microseconds and are kept in GPT2 counts,
+   and the M line echoes them so the host can check what the board took. */
 static void cmd_model(CMD_ARGS) {
   uint32_t s = arg_uint(argc, argv, 1);
   uint32_t usable = arg_uint(argc, argv, 2);
@@ -213,6 +243,7 @@ static void cmd_model(CMD_ARGS) {
               (unsigned)adv_us, (unsigned)lat_us, (int)a_nj, (unsigned)p_uw);
 }
 
+/* Switches the run's policy on at the start of a run, and back to light sleep in S0 at the end. */
 static void window_policy(int on) {
   if(on) {
     pm_set_policy((enum pm_policy)run_policy, run_forced);
@@ -221,6 +252,8 @@ static void window_policy(int on) {
   }
 }
 
+/* One trial: clear the trace, switch the policy on, start the tasks with a short lead, let them run, then
+   stop everything and go back to S0. */
 static void run_trial(uint32_t ms) {
   trace_reset();
   trace_enable(1);
@@ -238,12 +271,15 @@ static void cmd_trial(CMD_ARGS) {
   run_trial(arg_uint(argc, argv, 1));
 }
 
+/* tktest: the software-timer check. A periodic timer runs alongside a trial and logs how late every
+   callback was. */
 static void cmd_tktest(CMD_ARGS) {
   tasks_timer_test(arg_uint(argc, argv, 1), 1);
   run_trial(arg_uint(argc, argv, 2));
   tasks_timer_test(0, 0);
 }
 
+/* wtimer: n timer wakes for the wake table, under the run's policy. */
 static void cmd_wtimer(CMD_ARGS) {
   uint32_t n = arg_uint(argc, argv, 1);
   trace_reset();
@@ -260,6 +296,8 @@ static void cmd_wtimer(CMD_ARGS) {
   uart_printf("D,wtimer,%u\r\n", (unsigned)n);
 }
 
+/* A 2 us pulse on SYNC. The logger timestamps it, which is how both sides agree on where a measurement
+   window starts and ends. */
 static __itcm void pulse_sync(void) {
   mark_set(MARK_SYNC);
   uint32_t t = GPT2_CNT;
@@ -270,6 +308,8 @@ static __itcm void pulse_sync(void) {
   mark_clr(MARK_SYNC);
 }
 
+/* Waits out the rest of a sleep cycle. With more than 4 us left we sleep in a plain WFI until the end of
+   the cycle, then spin for the last few counts, so every cycle lasts exactly h. */
 static __itcm void top_up(uint32_t until) {
   if((int32_t)(until - GPT2_CNT) > (int32_t)(4u * CPU)) {
     systimer_wake_at(until);
@@ -283,12 +323,18 @@ static __itcm void top_up(uint32_t until) {
   }
 }
 
+/* The sleep-cycle harness behind the energy windows. For w counts it repeats a cycle of length h: enter
+   the chosen state with the wake set early by the state's advance, wake, then top up to the end of the
+   cycle. In run mode it keeps the core busy with the work loop instead, and in spin mode it busy-waits
+   through each cycle. It returns how many cycles it ran. */
 static __itcm uint32_t harness(uint32_t mode, uint32_t h, uint32_t w) {
   struct pm_state_model m;
   uint32_t n = 0;
   uint32_t adv = 0;
   if(mode < PM_STATE_COUNT) {
     pm_get_model((enum pm_state)mode, &m);
+    /* An advance longer than the cycle would put the wake before the cycle starts, so for such short
+       cycles we wake at the end instead. */
     adv = (m.advance < h) ? m.advance : 0u;
   }
 
@@ -303,6 +349,8 @@ static __itcm uint32_t harness(uint32_t mode, uint32_t h, uint32_t w) {
       pm_decision_hook(&d);
       d.rc = (int8_t)lpm_enter((enum pm_state)mode, d.wake_at);
       pm_done_hook(&d);
+      /* Interrupts are off for the whole window, so we clear the compare flag and its pending interrupt
+         ourselves. */
       GPT2_SR = GPT_SR_OF1;
       NVIC_ICPR(GPT2_IRQ / 32u) = 1u << (GPT2_IRQ % 32u);
       top_up(t0 + h);
@@ -317,6 +365,9 @@ static __itcm uint32_t harness(uint32_t mode, uint32_t h, uint32_t w) {
   return n;
 }
 
+/* cycle: one energy window. what is a state number, run or spin, h_us the cycle length and w_ms the
+   window. The window runs with interrupts off between two SYNC pulses, and the Y line reports how many
+   cycles ran and how long the window really took in GPT2 counts. */
 static void cmd_cycle(CMD_ARGS) {
   const char* what = argv[1];
   uint32_t h_us = arg_uint(argc, argv, 2);
@@ -345,6 +396,8 @@ static void cmd_cycle(CMD_ARGS) {
     uint32_t n = harness(mode, h, w);
     uint32_t t_end = GPT2_CNT;
     pulse_sync();
+    /* Set the timer to fire right after interrupts come back, so the kernel catches up on the ticks the
+       window took. */
     systimer_wake_at(GPT2_CNT + 4u * CPU);
   exit_critical_primask();
 
@@ -353,6 +406,7 @@ static void cmd_cycle(CMD_ARGS) {
               (unsigned)(t_end - t_start));
 }
 
+/* n short pulses on the ISR marker, 5 us apart, for measuring how wide a marker pulse is. */
 static __itcm void pulses(uint32_t n) {
   for(uint32_t i = 0; i < n; i++) {
     mark_set(MARK_ISR);
@@ -364,6 +418,9 @@ static __itcm void pulses(uint32_t n) {
   }
 }
 
+/* marker: the G line is the cost of two back-to-back timer reads, in CPU cycles and in timer counts. Then
+   come two bursts of marker pulses inside DONE frames, one at 600 MHz and one at 132 MHz, so the analyzer
+   can measure the pulse width at both clocks. */
 static void cmd_marker(CMD_ARGS) {
   enter_critical_primask();
     uint32_t c0 = DWT_CYCCNT;
@@ -387,6 +444,9 @@ static uint32_t worst(uint32_t w, uint32_t c) {
   return (c > w) ? c : w;
 }
 
+/* crit: times the kernel's critical sections we rely on: a semaphore give, a take that succeeds, a take
+   that fails, a give from an interrupt and a tick to timer conversion. Each runs 1000 times and the Z line
+   reports the worst, in cycles. The largest one is the blocking term of the schedulability analysis. */
 static void cmd_crit(CMD_ARGS) {
   uint32_t w_give = 0, w_take = 0, w_miss = 0, w_isr = 0, w_conv = 0;
   sem_init(&crit_sem, 0, 1);
@@ -417,6 +477,8 @@ static void cmd_crit(CMD_ARGS) {
               (unsigned)w_isr, (unsigned)w_conv);
 }
 
+/* stats: the per-state sleep counts and residency (R lines), then the wakes we could not explain, the wake
+   errors and the lost events (W line). */
 static void cmd_stats(CMD_ARGS) {
   struct run_stats st;
   trace_stats(&st);
@@ -429,6 +491,7 @@ static void cmd_stats(CMD_ARGS) {
   uart_printf("W,%u,%u,%u\r\n", (unsigned)st.other_wakes, (unsigned)st.errors, (unsigned)tasks_ev_lost());
 }
 
+/* Splits a command line in place at the spaces, a tiny argv parser. */
 static uint32_t split(char* s, char** argv) {
   uint32_t n = 0;
 
@@ -451,11 +514,14 @@ static uint32_t split(char* s, char** argv) {
   return n;
 }
 
+/* set: picks the task set for the next runs, A, B, X or N for none. */
 static void cmd_set(CMD_ARGS) {
   tasks_set_mode(argv[1][0]);
   uart_printf("S,%c\r\n", argv[1][0]);
 }
 
+/* policy: picks light, energy, deadline or forced, and the state to use for forced. It takes effect at the
+   next run. */
 static void cmd_policy(CMD_ARGS) {
   for(uint32_t p = 0; p < PM_POLICY_COUNT; p++) {
     if(cr_strcmp(argv[1], policy_names[p]) == 0) {
@@ -469,16 +535,20 @@ static void cmd_policy(CMD_ARGS) {
   uart_puts("ERR,policy\r\n");
 }
 
+/* budget: the task set's wake budget L* in microseconds, which the deadline policy checks every state's
+   latency against. */
 static void cmd_budget(CMD_ARGS) {
   pm_set_budget(arg_uint(argc, argv, 1) * CPU);
   uart_printf("B,%u\r\n", (unsigned)arg_uint(argc, argv, 1));
 }
 
+/* evto: how long the event task waits for an event before it loops, 0 for forever. */
 static void cmd_evto(CMD_ARGS) {
   tasks_set_ev_timeout(arg_uint(argc, argv, 1));
   uart_printf("O,%u\r\n", (unsigned)arg_uint(argc, argv, 1));
 }
 
+/* snap asks for one register snapshot in every state at its next WFI, and regs prints them. */
 static void cmd_snap(CMD_ARGS) {
   trace_snap_arm();
 }
@@ -487,15 +557,18 @@ static void cmd_regs(CMD_ARGS) {
   trace_snap_print();
 }
 
+/* dump: sends the whole trace with a CRC, so the host can tell a clean transfer from a damaged one. */
 static void cmd_dump(CMD_ARGS) {
   trace_dump(argv[1]);
 }
 
+/* reset: clears the trace and its counters. */
 static void cmd_reset(CMD_ARGS) {
   trace_reset();
   uart_puts("D,reset\r\n");
 }
 
+/* Finds the command by name, checks how many arguments it got and runs it. */
 static void dispatch(char* l) {
   char* argv[MAX_ARGS];
   uint32_t argc = split(l, argv);
@@ -519,6 +592,8 @@ static void dispatch(char* l) {
   uart_puts("ERR,cmd\r\n");
 }
 
+/* The console task. It collects characters into a line, runs the line on CR or LF and then answers OK,
+   which is what run.py waits for. Empty lines are ignored and characters past the line limit are dropped. */
 void console_task(void) {
   uint32_t n = 0;
   uart_puts("READY\r\n");

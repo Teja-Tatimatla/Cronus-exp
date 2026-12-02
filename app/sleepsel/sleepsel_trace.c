@@ -1,3 +1,6 @@
+/* The trace: what the DUT records about every sleep, job and event during a run, and how it sends all of
+   it to the host afterwards. Recording is a few stores into RAM, so it barely disturbs the timing we are
+   measuring. */
 #include <stddef.h>
 #include <stdint.h>
 
@@ -10,6 +13,7 @@
 #include <sleepsel.h>
 #include <systimer.h>
 
+/* The sleep and event buffers sit in OCRAM, in a section of their own. */
 static struct sleep_rec sleep_buf[SLEEP_CAP] __attribute__((section(".ocram_trace")));
 static struct ev_rec ev_buf[EV_CAP] __attribute__((section(".ocram_trace")));
 static struct job_rec job_buf[JOB_CAP];
@@ -17,6 +21,8 @@ static struct job_rec job_buf[JOB_CAP];
 static volatile uint32_t n_sleep, n_job, n_ev;
 static volatile uint32_t drop_sleep, drop_job, drop_ev;
 static volatile uint8_t enabled;
+/* cur is the sleep record being filled in right now, and t_wfi, t_wake and t_rest are the times the power
+   code hands us along the way. */
 static struct sleep_rec* cur;
 static uint32_t t_wfi, t_wake, t_rest;
 static volatile uint8_t last_state = PM_STAY_AWAKE;
@@ -24,6 +30,7 @@ static volatile uint8_t cold;
 static struct run_stats stats;
 static uint32_t crc;
 
+/* Register snapshots taken at the WFI, once per state, for the state register table in the report. */
 #define SNAP_REGS 18u
 static const char* const snap_names[SNAP_REGS] = {
   "CCM_CACRR", "CCM_CBCDR", "CCM_CBCMR", "CCM_CSCMR1", "CCM_CLPCR", "CCM_CGPR", "PLL_ARM", "PLL_SYS", "PLL_USB1",
@@ -32,6 +39,8 @@ static const char* const snap_names[SNAP_REGS] = {
 static uint32_t snap[PM_STATE_COUNT][SNAP_REGS];
 static volatile uint8_t snap_arm, snap_have, snap_state;
 
+/* Copies the registers that define a state. It runs right before the WFI, so it sees the state exactly as
+   the board sleeps in it. */
 static __itcm void snap_take(uint32_t* r) {
   r[0] = CCM_CACRR;
   r[1] = CCM_CBCDR;
@@ -53,6 +62,7 @@ static __itcm void snap_take(uint32_t* r) {
   r[17] = GPT2_CR;
 }
 
+/* Asks for one snapshot in each state, taken at that state's next sleep. */
 void trace_snap_arm(void) {
   enter_critical_primask();
     snap_have = 0;
@@ -60,6 +70,7 @@ void trace_snap_arm(void) {
   exit_critical_primask();
 }
 
+/* Prints the snapshots as V lines, one per register and state. */
 void trace_snap_print(void) {
   for(uint32_t s = 0; s < PM_STATE_COUNT; s++) {
     if(!(snap_have & (1u << s))) {
@@ -79,10 +90,12 @@ void trace_snap_print(void) {
   }
 }
 
+/* Squeezes a count into 16 bits, saturating instead of wrapping around. */
 static __itcm uint16_t sat16(uint32_t v) {
   return (v > 0xFFFFu) ? 0xFFFFu : (uint16_t)v;
 }
 
+/* Empties the buffers and zeroes the counters before a run. */
 void trace_reset(void) {
   enter_critical_primask();
     n_sleep = n_job = n_ev = 0;
@@ -95,10 +108,14 @@ void trace_reset(void) {
   exit_critical_primask();
 }
 
+/* Recording only happens inside a run, so the console traffic between runs never shows up in the data. */
 void trace_enable(int on) {
   enabled = (uint8_t)(on != 0);
 }
 
+/* Called by the kernel once it has decided how to idle. We raise the PM marker and start a sleep record
+   with the decision time, the planned wake, the expected idle time, the chosen state and policy, and the
+   states that were eligible. */
 __itcm void pm_decision_hook(const struct pm_decision* d) {
   if(enabled && d->state != PM_STAY_AWAKE) {
     mark_set(MARK_PM);
@@ -123,6 +140,8 @@ __itcm void pm_decision_hook(const struct pm_decision* d) {
   cur->fl = (uint8_t)(d->eligible & 0x0Fu);
 }
 
+/* Called at three points of every sleep: right before the WFI, right after it, and once clocks and voltage
+   are back. We only take the time and flip the markers, which keeps it cheap. */
 __itcm void pm_point_hook(enum pm_point p) {
   uint32_t now = GPT2_CNT;
   if(!enabled) {
@@ -132,6 +151,7 @@ __itcm void pm_point_hook(enum pm_point p) {
   if(p == PM_POINT_WFI) {
     t_wfi = now;
     uint8_t s = snap_state;
+    /* A snapshot is waiting for this state, so take it now, right at the WFI. */
     if(s < PM_STATE_COUNT && (snap_arm & (1u << s))) {
       snap_take(snap[s]);
       snap_arm &= (uint8_t)~(1u << s);
@@ -149,6 +169,8 @@ __itcm void pm_point_hook(enum pm_point p) {
   }
 }
 
+/* Called when the kernel is back from a sleep. Here we work out why the board woke, add the sleep to the
+   per-state totals and finish its record. */
 __itcm void pm_done_hook(const struct pm_decision* d) {
   uint32_t now = GPT2_CNT;
   if(!enabled) {
@@ -161,6 +183,8 @@ __itcm void pm_done_hook(const struct pm_decision* d) {
     wfi = wake = rest = now;
   }
 
+  /* Why did we wake? The timer compare, an event capture, some other interrupt, or an error from the power
+     code. */
   uint32_t sr = systimer_status();
   uint8_t cause = 0;
   if(sr & GPT_SR_OF1) {
@@ -178,15 +202,18 @@ __itcm void pm_done_hook(const struct pm_decision* d) {
     stats.errors++;
   }
 
+  /* Residency is the time from the WFI to the wake. Staying awake counts as the whole idle time. */
   uint32_t slept = (s == PM_STATE_COUNT) ? (now - d->t_decide) : (wake - wfi);
   uint32_t before = stats.resid[s];
   stats.resid[s] += slept;
+  /* The 32-bit sum wrapped around, so carry into the high word. */
   if(stats.resid[s] < before) {
     stats.resid_hi[s]++;
   }
 
   stats.sleeps[s]++;
   last_state = d->state;
+  /* Any sleep deeper than S0 leaves the next job running cold, and the job records flag it. */
   if(s != PM_S0_LIGHT && s != PM_STATE_COUNT) {
     cold = 1u;
   }
@@ -201,16 +228,21 @@ __itcm void pm_done_hook(const struct pm_decision* d) {
   }
 }
 
+/* The state of the last sleep. The capture interrupt reads it to tag every event with the state it found
+   the board in. */
 __itcm uint8_t trace_last_state(void) {
   return last_state;
 }
 
+/* Hands the cold flag to the next job and clears it, so only the first job after a deep sleep gets it. */
 __itcm uint8_t trace_take_cold(void) {
   uint8_t c = cold;
   cold = 0u;
   return c;
 }
 
+/* Logs one job, with its start and end relative to the release. Tasks of different priorities can get here
+   at the same time, so the slot is claimed inside a critical section. */
 __itcm void trace_job(uint8_t task, uint32_t rel, uint32_t start, uint32_t end, uint16_t seq, uint8_t fl) {
   if(!enabled) {
     return;
@@ -232,6 +264,7 @@ __itcm void trace_job(uint8_t task, uint32_t rel, uint32_t start, uint32_t end, 
   exit_critical_isr(bpr);
 }
 
+/* Logs one external event, with every time relative to the edge. */
 __itcm void trace_ev(uint32_t edge, uint32_t isr, uint32_t ready, uint32_t start, uint32_t end, uint16_t seq, uint8_t fl, uint8_t state) {
   if(!enabled) {
     return;
@@ -255,12 +288,14 @@ __itcm void trace_ev(uint32_t edge, uint32_t isr, uint32_t ready, uint32_t start
   exit_critical_isr(bpr);
 }
 
+/* A consistent copy of the per-state totals for the stats command. */
 void trace_stats(struct run_stats* out) {
   enter_critical_primask();
     cr_memcpy(out, &stats, sizeof stats);
   exit_critical_primask();
 }
 
+/* Feeds one byte into the dump's CRC-32. */
 static void crc_byte(uint8_t b) {
   crc ^= b;
 
@@ -269,6 +304,7 @@ static void crc_byte(uint8_t b) {
   }
 }
 
+/* The dump's output helpers. Every character passes through the CRC on its way out. */
 static void out_c(char c) {
   crc_byte((uint8_t)c);
   uart_putc(c);
@@ -280,6 +316,7 @@ static void out_s(const char* s) {
   }
 }
 
+/* Decimal without the C library: build the digits backwards, then send them in order. */
 static void out_u(uint32_t v) {
   char tmp[10];
   uint32_t n = 0;
@@ -299,6 +336,8 @@ static void out_f(uint32_t v) {
   out_u(v);
 }
 
+/* Sends the whole trace: an H header with the record counts and drops, the R and W totals, then every S, J
+   and E record, and last the CRC. Recording is paused while it runs. */
 void trace_dump(const char* run) {
   uint8_t was = enabled;
   enabled = 0;
@@ -353,6 +392,7 @@ void trace_dump(const char* run) {
     out_s("\r\n");
   }
 
+  /* The C line itself is sent outside the CRC, since it carries the CRC. */
   uint32_t c = ~crc;
   uart_puts("C,");
 

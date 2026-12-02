@@ -1,0 +1,26 @@
+{
+  "kind": "wext",
+  "state": 0,
+  "n": 300,
+  "set": "X",
+  "condition": "quiet",
+  "tag": "",
+  "name": "wext_s0",
+  "dut_cmds": [
+    "model 0 1 0 0 0 0 0",
+    "set X",
+    "policy forced 0",
+    "evto 0"
+  ],
+  "run_cmd": "trial 8500",
+  "bg_hz": 0,
+  "seeed_cmds": [
+    "rand 300 5000 25000 12345"
+  ],
+  "started": "2026-12-02 08:18:45",
+  "finished": "2026-12-02 08:18:55",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,300,0,0,0,0,0,0,0,0"
+  ]
+}

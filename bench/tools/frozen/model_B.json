@@ -1,0 +1,38 @@
+{
+  "states": {
+    "0": {
+      "usable": 1,
+      "min_h_us": 2,
+      "adv_us": 0,
+      "lat_us": 7,
+      "a_nj": -306,
+      "p_uw": 258500
+    },
+    "1": {
+      "usable": 1,
+      "min_h_us": 5,
+      "adv_us": 5,
+      "lat_us": 11,
+      "a_nj": -149,
+      "p_uw": 190486
+    },
+    "2": {
+      "usable": 1,
+      "min_h_us": 57,
+      "adv_us": 69,
+      "lat_us": 75,
+      "a_nj": 4038,
+      "p_uw": 166397
+    },
+    "3": {
+      "usable": 1,
+      "min_h_us": 3393,
+      "adv_us": 2862,
+      "lat_us": 3008,
+      "a_nj": 228967,
+      "p_uw": 151030
+    }
+  },
+  "budget_us": 75,
+  "latency": "external"
+}

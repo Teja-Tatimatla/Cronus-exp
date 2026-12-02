@@ -1,0 +1,33 @@
+{
+  "kind": "validate",
+  "state": "0",
+  "h_us": 71,
+  "w_ms": 35000,
+  "model": "results/model_adv.json",
+  "model_cmds": [
+    "model 0 1 2 0 7 0 0",
+    "model 1 1 5 5 11 0 0",
+    "model 2 1 57 69 75 0 0",
+    "model 3 1 3393 2862 3008 0 0"
+  ],
+  "name": "validate_0_71us_1",
+  "dut_cmds": [
+    "model 0 1 2 0 7 0 0",
+    "model 1 1 5 5 11 0 0",
+    "model 2 1 57 69 75 0 0",
+    "model 3 1 3393 2862 3008 0 0",
+    "budget 0",
+    "set N",
+    "policy forced 0"
+  ],
+  "run_cmd": "cycle 0 71 35000",
+  "bg_hz": 0,
+  "seeed_cmds": [],
+  "started": "2026-12-02 11:38:21",
+  "finished": "2026-12-02 11:39:06",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,0,0,0,0,2,0,0,0,0",
+    "S,0,0,0,0,2,0,0,0,0"
+  ]
+}
