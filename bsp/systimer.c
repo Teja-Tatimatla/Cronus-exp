@@ -46,10 +46,10 @@ __itcm uint32_t systimer_tick_to_count(uint32_t tick) {
 __itcm void systimer_wake_at(uint32_t at) {
   GPT2_OCR1 = at;
   uint32_t lead = COMPARE_LEAD;
-  while((int32_t)(at - GPT2_CNT) < (int32_t)lead) {
+  while((int32_t)(at - GPT2_CNT) < (int32_t)COMPARE_LEAD) {
+    lead *= 2u;
     at = GPT2_CNT + lead;
     GPT2_OCR1 = at;
-    lead *= 2u;
   }
 }
 
