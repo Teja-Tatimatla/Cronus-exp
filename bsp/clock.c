@@ -10,6 +10,7 @@
 #define SPINS            2000000u
 
 static uint32_t run_ahb_ipg;
+#define RUN_IPG_PODF 3u
 
 static __itcm int spin_clear(volatile uint32_t* reg, uint32_t mask) {
   for(uint32_t i = 0; i < SPINS; i++) {
@@ -67,8 +68,9 @@ void switch_clock_600mhz(void) {
   CCM_CBCDR &= ~CCM_CBCDR_PERIPH_CLK2_PODF_MASK;
   periph_sel(1u);
   CCM_ANALOG_PLL_ARM = (CCM_ANALOG_PLL_ARM & ~PLL_ARM_DIV_SELECT_MASK) | ARM_PLL_DIV_600;
+  CCM_CBCDR = (CCM_CBCDR & ~CCM_CBCDR_IPG_PODF_MASK) | CCM_CBCDR_IPG_PODF(RUN_IPG_PODF);
   spin_set(&CCM_ANALOG_PLL_ARM, PLL_ARM_LOCK);
-  CCM_CBCMR = (CCM_CBCMR & ~CCM_CBCMR_PRE_PERIPH_MASK) | CCM_CBCMR_PRE_PERIPH_PLL1;
+  //CCM_CBCMR = (CCM_CBCMR & ~CCM_CBCMR_PRE_PERIPH_MASK) | CCM_CBCMR_PRE_PERIPH_PLL1;
   periph_sel(0u);
   run_ahb_ipg = CCM_CBCDR & (CCM_CBCDR_AHB_PODF_MASK | CCM_CBCDR_IPG_PODF_MASK);
 }
