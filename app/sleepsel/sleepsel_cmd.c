@@ -44,6 +44,8 @@ static cmd_fn cmd_info, cmd_cal, cmd_task, cmd_set, cmd_policy, cmd_model, cmd_b
 
 static char line[LINE_MAX];
 static semaphore_t crit_sem;
+static uint8_t run_policy = PM_POLICY_LIGHT;
+static uint8_t run_forced = PM_S0_LIGHT;
 
 static const char* const policy_names[PM_POLICY_COUNT] = { "light", "energy", "deadline", "forced" };
 
@@ -211,13 +213,23 @@ static void cmd_model(CMD_ARGS) {
               (unsigned)adv_us, (unsigned)lat_us, (int)a_nj, (unsigned)p_uw);
 }
 
+static void window_policy(int on) {
+  if(on) {
+    pm_set_policy((enum pm_policy)run_policy, run_forced);
+  } else {
+    pm_set_policy(PM_POLICY_LIGHT, PM_S0_LIGHT);
+  }
+}
+
 static void run_trial(uint32_t ms) {
   trace_reset();
   trace_enable(1);
+  window_policy(1);
   tasks_start(TRIAL_LEAD);
   task_delay(ms + TRIAL_LEAD);
   tasks_stop();
   task_delay(50);
+  window_policy(0);
   trace_enable(0);
   uart_printf("D,trial,%u\r\n", (unsigned)ms);
 }
@@ -236,12 +248,14 @@ static void cmd_wtimer(CMD_ARGS) {
   uint32_t n = arg_uint(argc, argv, 1);
   trace_reset();
   trace_enable(1);
+  window_policy(1);
   tasks_wtimer(n);
 
   while(!tasks_wtimer_done()) {
     task_delay(100);
   }
 
+  window_policy(0);
   trace_enable(0);
   uart_printf("D,wtimer,%u\r\n", (unsigned)n);
 }
@@ -445,7 +459,8 @@ static void cmd_set(CMD_ARGS) {
 static void cmd_policy(CMD_ARGS) {
   for(uint32_t p = 0; p < PM_POLICY_COUNT; p++) {
     if(cr_strcmp(argv[1], policy_names[p]) == 0) {
-      pm_set_policy((enum pm_policy)p, (uint8_t)arg_uint(argc, argv, 2));
+      run_policy = (uint8_t)p;
+      run_forced = (uint8_t)arg_uint(argc, argv, 2);
       uart_printf("P,%s,%u\r\n", policy_names[p], (unsigned)arg_uint(argc, argv, 2));
       return;
     }

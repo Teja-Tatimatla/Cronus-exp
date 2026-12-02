@@ -50,6 +50,7 @@
 #define ICSR_PENDSVSET     (1u << 28)
 #define ICSR_PENDSTCLR     (1u << 25)
 #define ICSR_ISRPENDING    (1u << 22)   /* ARMv7-M ARM - ICSR.ISRPENDING */
+#define ICSR_VECTPENDING   (0x1FFu << 12)   /* ARMv7-M ARM - ICSR.VECTPENDING [20:12]: highest-priority pending enabled exception. PRIMASK not applied */
 #define SCB_SCR            (*(volatile uint32_t *)0xE000ED10)  /* ARMv7-M ARM - SCR, SLEEPDEEP bit 2 */
 #define SCB_SCR_SLEEPDEEP  (1u << 2)
 #define NVIC_ICPR(n)       (*(volatile uint32_t *)(0xE000E280 + 4u*(n)))  /* ARMv7-M ARM - NVIC_ICPRn */

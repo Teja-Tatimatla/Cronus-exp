@@ -101,7 +101,7 @@ static __itcm uint8_t select_state(uint32_t h, uint8_t* eligible) {
 }
 
 static __itcm void stay_awake(uint32_t until) {
-  while((SCB_ICSR & ICSR_ISRPENDING) == 0u && (int32_t)(until - systimer_now()) > 0) {
+  while((SCB_ICSR & ICSR_VECTPENDING) == 0u && (int32_t)(until - systimer_now()) > 0) {
   }
 }
 

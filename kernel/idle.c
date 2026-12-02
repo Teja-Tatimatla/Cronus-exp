@@ -118,7 +118,7 @@ __itcm void idle_task() {
 #endif
 
     enter_critical_primask();
-    if(!sched_has_work() && (SCB_ICSR & (ICSR_PENDSVSET | ICSR_ISRPENDING)) == 0u) {
+    if(!sched_has_work() && (SCB_ICSR & (ICSR_PENDSVSET | ICSR_VECTPENDING)) == 0u) {
 #if CONFIG_PM
     pm_idle();
 #else

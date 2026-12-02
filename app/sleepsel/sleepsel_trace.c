@@ -100,7 +100,7 @@ void trace_enable(int on) {
 }
 
 __itcm void pm_decision_hook(const struct pm_decision* d) {
-  if(d->state != PM_STAY_AWAKE) {
+  if(enabled && d->state != PM_STAY_AWAKE) {
     mark_set(MARK_PM);
   }
 
@@ -125,6 +125,9 @@ __itcm void pm_decision_hook(const struct pm_decision* d) {
 
 __itcm void pm_point_hook(enum pm_point p) {
   uint32_t now = GPT2_CNT;
+  if(!enabled) {
+    return;
+  }
 
   if(p == PM_POINT_WFI) {
     t_wfi = now;
@@ -148,6 +151,9 @@ __itcm void pm_point_hook(enum pm_point p) {
 
 __itcm void pm_done_hook(const struct pm_decision* d) {
   uint32_t now = GPT2_CNT;
+  if(!enabled) {
+    return;
+  }
   mark_clr(MARK_PM | MARK_SLEEP);
   uint8_t s = (d->state == PM_STAY_AWAKE) ? (uint8_t)PM_STATE_COUNT : d->state;
   uint32_t wfi = t_wfi, wake = t_wake, rest = t_rest;
@@ -163,7 +169,7 @@ __itcm void pm_done_hook(const struct pm_decision* d) {
   if(sr & GPT_SR_IF1) {
     cause |= CAUSE_CAPTURE;
   }
-  if(cause == 0u && (SCB_ICSR & ICSR_ISRPENDING)) {
+  if(cause == 0u && (SCB_ICSR & ICSR_VECTPENDING)) {
     cause |= CAUSE_OTHER;
     stats.other_wakes++;
   }
