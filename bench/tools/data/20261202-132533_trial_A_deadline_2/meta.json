@@ -1,0 +1,31 @@
+{
+  "kind": "trial",
+  "set": "A",
+  "policy": "deadline",
+  "seconds": 125,
+  "model": "frozen/model_A.json",
+  "name": "trial_A_deadline_2",
+  "dut_cmds": [
+    "task 0 20 14998 11",
+    "task 1 50 44993 22",
+    "task 2 100 74988 33",
+    "task 3 0 7499 44",
+    "model 0 1 2 0 6 -306 258500",
+    "model 1 1 5 5 11 -149 190486",
+    "model 2 1 57 69 6 4038 166397",
+    "model 3 1 3393 2862 6 228967 151030",
+    "budget 19497",
+    "set A",
+    "policy deadline",
+    "evto 0"
+  ],
+  "run_cmd": "trial 125000",
+  "bg_hz": 0,
+  "seeed_cmds": [],
+  "started": "2026-12-02 13:25:33",
+  "finished": "2026-12-02 13:27:52",
+  "seeed_replies": [
+    "A,0,40960,511",
+    "S,0,0,0,0,6251,0,0,0,0"
+  ]
+}
