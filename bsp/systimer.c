@@ -13,7 +13,7 @@
 #define COMPARE_LEAD     (SYSTIMER_HZ / 500000u)
 
 _Static_assert(SYSTIMER_HZ % TICK_HZ == 0u, "TICK_HZ must divide the systimer clock");
-_Static_assert(CONFIG_SYSTIMER_DIV24M >= 1u && CONFIG_SYSTIMER_DIV24M <= 16u, "GPT_PR PRESCALER24M is 4 bits");
+_Static_assert(CONFIG_SYSTIMER_DIV24M >= 1u && CONFIG_SYSTIMER_DIV24M <= 16u, "CONFIG_SYSTIMER_DIV24M must be 1..16");
 
 static volatile uint32_t tick_count;
 static volatile uint32_t tick_base;
@@ -82,14 +82,16 @@ static __itcm void systimer_isr(void* arg) {
 }
 
 void systimer_start(void) {
+  CCM_CCGR0 &= ~CCM_CCGR0_GPT2;   /* NXP SDK clock_config.c: GPT clocks gated while PERCLK changes */
+  CCM_CSCMR1 = (CCM_CSCMR1 & ~CCM_CSCMR1_PERCLK_PODF_MASK) | CCM_CSCMR1_PERCLK_CLK_SEL_OSC;   /* RM CSCMR1[6:0]: PERCLK_CLK_ROOT = osc_clk / 1 */
   CCM_CCGR0 |= CCM_CCGR0_GPT2;
   GPT2_CR = 0;
   GPT2_CR = GPT_CR_SWR;
   while(GPT2_CR & GPT_CR_SWR) {
   }
 
-  GPT2_PR = GPT_PR_PRESCALER24M(CONFIG_SYSTIMER_DIV24M - 1u);
-  GPT2_CR = GPT_CR_EN_24M | GPT_CR_CLKSRC_24M | GPT_CR_ENMOD | GPT_CR_WAITEN
+  GPT2_PR = GPT_PR_PRESCALER(CONFIG_SYSTIMER_DIV24M - 1u);
+  GPT2_CR = GPT_CR_CLKSRC_PERIPH | GPT_CR_ENMOD | GPT_CR_WAITEN
           | GPT_CR_DOZEEN | GPT_CR_STOPEN | GPT_CR_FRR;
   GPT2_SR = GPT_SR_ALL;
   GPT2_CR |= GPT_CR_EN;

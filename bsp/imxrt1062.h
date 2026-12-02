@@ -241,6 +241,8 @@ typedef struct {
 #define CCM_CDHIPR_AHB_PODF_BUSY   (1u << 1)    /* RM CDHIPR[1] */
 #define CCM_CDHIPR_PERIPH_CLK_SEL_BUSY (1u << 5) /* RM CDHIPR[5] */
 #define CCM_CSCMR1_FLEXSPI_CLK_SEL_MASK (3u << 29) /* RM CSCMR1[30:29]: 00 semc_clk_root_pre, 01 pll3_sw_clk, 10 PLL2 PFD2, 11 PLL3 PFD0 */
+#define CCM_CSCMR1_PERCLK_PODF_MASK (0x3Fu << 0) /* RM CSCMR1[5:0]: divide by value + 1 */
+#define CCM_CSCMR1_PERCLK_CLK_SEL_OSC (1u << 6) /* RM CSCMR1[6]: 1 osc_clk, 0 ipg_clk_root */
 #define CCM_CGPR_INT_MEM_CLK_LPM   (1u << 17)   /* RM CGPR[17] */
 #define CCM_CCGR0_GPT2             ((3u << 24) | (3u << 26))  /* RM CCGR0: CG12 gpt2_bus, CG13 gpt2_serial */
 #define CCM_CCGR6_DCDC             (3u << 6)    /* RM CCGR6: CG3 dcdc */
@@ -294,6 +296,7 @@ typedef struct {
 #define GPT_CR_WAITEN              (1u << 3)
 #define GPT_CR_DOZEEN              (1u << 4)
 #define GPT_CR_STOPEN              (1u << 5)
+#define GPT_CR_CLKSRC_PERIPH       (1u << 6)    /* RM GPT_CR[8:6]: 001 peripheral clock, PERCLK_CLK_ROOT */
 #define GPT_CR_CLKSRC_24M          (5u << 6)    /* RM GPT_CR[8:6]: 101 crystal oscillator */
 #define GPT_CR_FRR                 (1u << 9)
 #define GPT_CR_EN_24M              (1u << 10)
@@ -301,6 +304,7 @@ typedef struct {
 #define GPT_CR_IM1_MASK            (3u << 16)   /* RM GPT_CR[17:16] */
 #define GPT_CR_IM1_RISING          (1u << 16)   /* RM GPT_CR[17:16]: 01 rising edge */
 #define GPT_PR_PRESCALER24M(x)     (((uint32_t)(x) & 0xFu) << 12)  /* RM GPT_PR[15:12]: divide by value + 1 */
+#define GPT_PR_PRESCALER(x)        (((uint32_t)(x) & 0xFFFu) << 0)  /* RM GPT_PR[11:0]: divide by value + 1 */
 #define GPT_SR_OF1                 (1u << 0)    /* RM GPT_SR[0] */
 #define GPT_SR_IF1                 (1u << 3)    /* RM GPT_SR[3] */
 #define GPT_SR_ALL                 0x3Fu        /* RM GPT_SR[5:0] */
